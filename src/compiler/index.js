@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join, dirname, posix, resolve } from 'node:path';
-import { gitTarget } from '../download/location.js';
+import { origin, commitKey, resolveResource } from '../download/resource.js';
 import { stringify } from 'yaml';
 import { scan, validate } from '../library.js';
 import { check } from '../metadata.js';
@@ -13,20 +13,6 @@ import {
   implicitAnchor,
 } from './document.js';
 import { contents, href, rewrite, slash } from './markdown.js';
-
-function origin(item, p) {
-  const { source, main } = item.meta;
-  const path = main && posix.dirname(main);
-  if (source && /^(github:|git:|git\+|https?:|npm:|composer:)/.test(source))
-    return source + '|' + posix.normalize(posix.join(path || '.', p));
-  return slash(resolve(source || item.dir, path || '.', p));
-}
-
-function commitKey({ meta }, key) {
-  const repo = meta.source && gitTarget(meta.source)?.repo;
-  if (repo && meta.hash)
-    return repo + '@' + meta.hash + key.slice(meta.source.length);
-}
 
 export function build(root, stage, { base, items = scan(root) } = {}) {
   const warnings = validate(items, false);
@@ -55,8 +41,9 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
     outputs = new Set(),
     entries = [];
   for (const item of all.values()) {
-    if (item.name)
-      skillNames.set(item.name, skillNames.has(item.name) ? null : item);
+    for (const name of new Set([item.meta.name, item.name, item.id])) {
+      if (name) skillNames.set(name, skillNames.has(name) ? null : item);
+    }
     const list = item.dir ? files(item.dir) : ['SKILL.md'];
     for (const p of list) {
       const main = p === 'SKILL.md';
@@ -138,24 +125,23 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
       return href(target, base).replace(/>$/, () => suffix + '>');
     }
     const sourceDoc = documentIndex(original);
-    let body = rewrite(sourceDoc, (url) => {
+    let body = rewrite(sourceDoc, (url, image) => {
       const skill = /^skill:\/\/skillhub\/([^/]+)\/SKILL\.md(#.*)?$/.exec(url);
       if (skill) {
         const linked = skillNames.get(skill[1]);
         if (linked) {
           existing.add(linked.output);
-          return localLink(linked.output, skill[2]);
+          return localLink(linked.output, skill[2] === '#toc' ? '' : skill[2]);
         }
-        warnings.push(out + ': external skill ' + skill[1]);
-        return;
+        return null;
       }
-      if (url.startsWith('skill:')) return;
+      if (url.startsWith('skill:')) return null;
       const [, raw, suffix] = /^([^?#]*)(.*)$/.exec(url);
       let path;
       try {
         path = decodeURIComponent(raw);
       } catch {
-        return;
+        return null;
       }
       const key = origin(
         item,
@@ -165,30 +151,13 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
         paths.get(key.replace(/\/$/, '')) ??
         paths.get(key) ??
         aliases.get(commitKey(item, key)) ??
+        (item.meta.source && !path.startsWith('../')
+          ? paths.get(origin(item, slash(path), true))
+          : undefined) ??
         (item.dir && paths.get(slash(resolve(item.dir, dirname(p), path))));
       if (target) return localLink(target, suffix);
 
-      const { source } = item.meta;
-      const repo = source && gitTarget(source)?.repo;
-      const revision = item.meta.hash?.replace(/^sha(?:1|256):/, '');
-      if (repo && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(revision)) {
-        const part = key.slice(source.length + 1);
-        if (!part.startsWith('..')) {
-          warnings.push(out + ': external GitHub link ' + url);
-          return (
-            '<' +
-            repo +
-            '/blob/' +
-            revision +
-            '/' +
-            part.split('/').map(encodeURIComponent).join('/') +
-            suffix +
-            '>'
-          );
-        }
-      }
-      warnings.push(out + ': unresolved ' + url);
-      return null;
+      return resolveResource(item.meta, p, path, suffix, image);
     });
     const authorLines = lineCount(body);
     if (main) body += links(item, all, base, existing);

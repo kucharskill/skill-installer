@@ -23,44 +23,70 @@ export function rewrite(input, lookup) {
     typeof input === 'string' ? documentIndex(input) : input;
   let text = original;
   const edits = [];
-  visit(tree, ['link', 'image', 'definition'], (node) => {
-    if (
-      !node.url ||
-      (!node.url.startsWith('skill://skillhub/') &&
-        /^(?:[a-z][\w+.-]*:|#|\/)/i.test(node.url))
-    )
-      return;
-    const url = lookup(node.url);
-    if (url === undefined) return;
-    const { start, end } = node.position;
-    const raw = text.slice(start.offset, end.offset);
-    if (url === null) {
-      edits.push([
-        start.offset,
-        end.offset,
-        node.type === 'definition' ? '' : (node.alt ?? toString(node)),
-      ]);
-      return SKIP;
-    }
-    const startUrl =
-      node.type === 'definition'
-        ? raw.indexOf(']:') + 2
-        : raw.indexOf(
-            '](',
-            node.children?.at(-1)?.position.end.offset - start.offset || 0,
-          ) + 2;
-    if (startUrl < 2) return;
-    const content = raw.slice(startUrl).trimStart();
-    const length = content.startsWith('<')
-      ? content.indexOf('>') + 1
-      : content.match(/^(?:\\.|[^\s])+/)?.[0].length;
-    const offset = raw.length - content.length;
-    const finish =
-      node.type !== 'definition' && offset + length === raw.length
-        ? raw.length - 1
-        : offset + length;
-    if (length) edits.push([start.offset + offset, start.offset + finish, url]);
+  const definitions = new Map();
+  visit(tree, 'definition', (node) => {
+    if (!definitions.has(node.identifier))
+      definitions.set(node.identifier, node.url);
   });
+  visit(
+    tree,
+    ['link', 'image', 'definition', 'linkReference', 'imageReference'],
+    (node) => {
+      const reference = node.type.endsWith('Reference');
+      const address = reference ? definitions.get(node.identifier) : node.url;
+      if (
+        !address ||
+        (!address.startsWith('skill://skillhub/') &&
+          /^(?:[a-z][\w+.-]*:|#|\/)/i.test(address))
+      )
+        return;
+      const url = lookup(address, node.type === 'image');
+      if (url === undefined) return;
+      const { start, end } = node.position;
+      const raw = text.slice(start.offset, end.offset);
+      if (typeof url !== 'string') {
+        const location = url?.location
+          ?.replace(/[\r\n]/g, ' ')
+          .replaceAll('`', '%60')
+          .replaceAll('|', '%7C');
+        const hint = location ? ' (source `' + location + '`)' : '';
+        const children = node.children;
+        const title =
+          children?.length && !children.some((c) => c.type.startsWith('image'))
+            ? text.slice(
+                children[0].position.start.offset,
+                children.at(-1).position.end.offset,
+              )
+            : (node.alt ?? toString(node));
+        edits.push([
+          start.offset,
+          end.offset,
+          node.type === 'definition' ? '' : title + hint,
+        ]);
+        return SKIP;
+      }
+      if (reference) return;
+      const startUrl =
+        node.type === 'definition'
+          ? raw.indexOf(']:') + 2
+          : raw.indexOf(
+              '](',
+              node.children?.at(-1)?.position.end.offset - start.offset || 0,
+            ) + 2;
+      if (startUrl < 2) return;
+      const content = raw.slice(startUrl).trimStart();
+      const length = content.startsWith('<')
+        ? content.indexOf('>') + 1
+        : content.match(/^(?:\\.|[^\s])+/)?.[0].length;
+      const offset = raw.length - content.length;
+      const finish =
+        node.type !== 'definition' && offset + length === raw.length
+          ? raw.length - 1
+          : offset + length;
+      if (length)
+        edits.push([start.offset + offset, start.offset + finish, url]);
+    },
+  );
   for (const [a, b, value] of edits.sort((x, y) => y[0] - x[0]))
     text = text.slice(0, a) + value + text.slice(b);
   return text;

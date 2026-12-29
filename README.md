@@ -30,6 +30,7 @@ Run `compile` to rebuild configured targets or `compile --dry-run` to preview th
 
 - With no configured targets, the CLI prints a stable directory under the system temporary folder. It contains `skills/` and an `AGENTS.md` initialized with the generated section. Subsequent builds preserve text outside that section. On Windows the default home uses `%TEMP%/skill-installer/default/` under the temporary directory seen by Node. Launchers can override `TEMP`, so use the printed path. Other homes use a short hash of the home path. On Unix the parent directory includes the user ID. Temporary output can be cleared by the operating system.
 - With targets, the CLI uses only the configured paths. An optional agent file must already exist. The CLI inserts or replaces its own section and preserves surrounding text. A missing file never redirects output to the temporary directory.
+- The compiler resolves Markdown links against the document and installed files first. For external GitHub files it builds links using the downloaded commit. For packages and archives without a direct file URL it prints the source and relative path as text. Local sources use the original local path. If no location can be derived, the label remains. The compiler does not contact external resources to verify links.
 - Generated skills use absolute paths. If you move a target, rebuild the skills for the new location.
 
 ## Import and update
