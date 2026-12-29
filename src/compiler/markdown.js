@@ -90,32 +90,53 @@ function selection(doc, file, base, limit, warn, authorLines) {
     return ids;
   });
   if (authorLines <= limit) return [];
-  const levels = Array.from({ length: 6 }, (_, i) =>
-    doc.headings.filter(
-      (h) =>
-        h.depth === i + 1 &&
-        h.line <= authorLines &&
-        !/^(?:table of contents|contents|toc|spis treści)$/i.test(h.title),
-    ),
-  );
+  const isSection = (h) =>
+    h.line <= authorLines &&
+    !/^(?:table of contents|contents|toc|spis treści|generated table of contents)$/i.test(
+      h.title,
+    );
+  const levels = Array.from({ length: 6 }, () => []);
+  for (const h of doc.headings) if (isSection(h)) levels[h.depth - 1].push(h);
   const primary = levels.find((level) => level.length >= 3);
   if (!primary) return [];
-  for (const level of levels) {
-    if (level.length < primary.length) continue;
-    if (
-      groups.some(
-        (group) =>
-          group.size >= Math.ceil(level.length * 0.7) &&
-          level.filter((h) => h.ids.some((id) => group.has(id))).length >=
-            Math.ceil(level.length * 0.7),
+  function covers(group, headings, indirect = false) {
+    const required = Math.ceil(headings.length * 0.7);
+    if (!required || group.size < required) return false;
+    let hits = 0;
+    for (const h of headings) {
+      if (
+        h.ids.some((id) => group.has(id)) ||
+        (indirect && covers(group, h.children.filter(isSection)))
       )
-    )
-      return [];
+        hits++;
+      if (hits >= required) return true;
+    }
+    return false;
   }
-  return doc.headings.filter(
-    (h) =>
-      h.depth <= primary[0].depth && (h.depth !== 1 || levels[0].length > 1),
-  );
+  let needsOutline = !groups.some((group) => covers(group, primary, true));
+  const selected = [];
+  function include(h, indent) {
+    const show =
+      (isSection(h) || h.line > authorLines) &&
+      (h.depth !== 1 || levels[0].length > 1);
+    if (show) selected.push({ h, indent });
+    const next = show ? indent + 1 : indent;
+    if (h.depth < primary[0].depth) {
+      for (const child of h.children) include(child, next);
+      return;
+    }
+    const length = Math.min(h.end, authorLines) - h.line + 1;
+    if (length <= limit) return;
+    const children = h.children.filter(isSection);
+    if (
+      children.length >= 2 &&
+      !groups.some((group) => covers(group, children))
+    )
+      needsOutline = true;
+    for (const child of children) include(child, next);
+  }
+  for (const section of doc.sections) include(section, 0);
+  return needsOutline ? selected : [];
 }
 
 export function contents(input, prefix, file, base, limit, warn, authorLines) {
@@ -129,28 +150,34 @@ export function contents(input, prefix, file, base, limit, warn, authorLines) {
     authorLines ?? doc.lines,
   );
   if (!selected.length) return prefix + doc.text;
-  const target = base ? href(file, file, base).slice(1, -1) : '';
   const eol = doc.text.includes('\r\n') ? '\r\n' : '\n';
   const rows = selected.map(
-    (h) =>
+    ({ h, indent }) =>
+      '  '.repeat(indent) +
       '- [' +
       label(h.title) +
-      '](<' +
-      target +
-      '#' +
+      '](<#' +
       h.ids[0].replaceAll('>', '%3E') +
       '>), lines ',
   );
+  const title = doc.anchors.has('generated-table-of-contents')
+    ? '**Generated table of contents**'
+    : '## Generated table of contents';
   const render = () =>
-    prefix + '**Contents**' + eol + eol + rows.join(eol) + eol + eol;
+    prefix +
+    [
+      title,
+      '',
+      'If you only need specific sections, use the line ranges below to read them directly.',
+      '',
+      ...rows,
+      '',
+      '---',
+      '',
+      '',
+    ].join(eol);
   const shift = lineCount(render());
-  const stack = [];
-  for (const h of doc.headings) {
-    while (stack.length && stack.at(-1).depth >= h.depth)
-      stack.pop().end = h.line - 1;
-    stack.push(h);
-  }
-  for (const [i, h] of selected.entries())
-    rows[i] += shift + h.line + '-' + (shift + (h.end ?? doc.lines));
+  for (const [i, { h }] of selected.entries())
+    rows[i] += shift + h.line + '-' + (shift + h.end);
   return render() + doc.text;
 }

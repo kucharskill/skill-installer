@@ -51,7 +51,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
     readFileSync(
       join(dir, 'dist', 'demo-by-local', 'references', 'notes.md'),
       'utf8',
-    ).startsWith(head + '**Contents**'),
+    ).startsWith(head + '## Generated table of contents'),
   );
 });
 test('nested edits cannot corrupt following text', () => {

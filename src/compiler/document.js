@@ -112,5 +112,16 @@ export function documentIndex(text) {
     });
     if (urls.length) groups.push(urls);
   }
-  return { text, tree, headings, anchors, groups, lines: lineCount(text) };
+  const lines = lineCount(text),
+    stack = [],
+    sections = [];
+  for (const h of headings) {
+    while (stack.length && stack.at(-1).depth >= h.depth)
+      stack.pop().end = h.line - 1;
+    h.end = lines;
+    h.children = [];
+    (stack.at(-1)?.children ?? sections).push(h);
+    stack.push(h);
+  }
+  return { text, tree, headings, sections, anchors, groups, lines };
 }

@@ -13,7 +13,7 @@ const nav = (n) =>
   '\n';
 test('TOC requires enough original lines and three headings on a single level', () => {
   assert.equal(toc(sections, 20), sections);
-  assert.match(toc(sections, 19), /Contents/);
+  assert.match(toc(sections, 19), /Generated table of contents/);
   const short = '# A\n## B\n## C\n' + 'Body\n'.repeat(250);
   assert.equal(toc(short), short);
   assert.equal(
@@ -36,7 +36,7 @@ test('navigation covers distinct targets at a given depth, not mentions', () => 
     nav(7).replaceAll('#section', 'other.md#section'),
     nav(7).replaceAll('- [', '\nparagraph ['),
   ])
-    assert.match(toc(links + sections), /^\*\*Contents/);
+    assert.match(toc(links + sections), /^## Generated table of contents/);
   for (const links of [
     nav(7),
     nav(8).replaceAll('- ', ''),
@@ -44,7 +44,7 @@ test('navigation covers distinct targets at a given depth, not mentions', () => 
   ]) {
     const body =
       '## Spis treści\n' + links + sections + '### Detail\n'.repeat(15);
-    assert.equal(toc(body), body);
+    assert.equal(toc(body, 19), body);
   }
 });
 test('explicit aliases, encoded Polish fragments, references and HTML', () => {
@@ -78,6 +78,7 @@ test('final ranges include prefix, TOC, nested sections and final line', () => {
   ]);
   assert.deepEqual(ranges, [
     ['## First', 'Text'],
+    ['### Detail', 'Text'],
     ['## Second', '## Second'],
     ['## Last', 'End'],
   ]);
@@ -85,8 +86,15 @@ test('final ranges include prefix, TOC, nested sections and final line', () => {
 
 test('deeper navigation is detected independently, invalid links remain visible', () => {
   const deep = sections.replaceAll('## ', '### ');
-  const body = nav(7) + '## One\n## Two\n## Three\n' + deep;
-  assert.equal(toc(body), body);
+  const local = nav(10) + '## One\n## Two\n## Three\n' + deep;
+  assert.match(toc(local), /^## Generated table of contents/);
+  const spread =
+    nav(10) +
+    '## One\n' +
+    deep
+      .replace('### Section 3', '## Two\n### Section 3')
+      .replace('### Section 6', '## Three\n### Section 6');
+  assert.equal(toc(spread), spread);
   const errors = [];
   const result = contents(
     '[missing](#oops)\n\n' + sections,
@@ -103,7 +111,7 @@ test('HTML anchor aliases are counted once per heading', () => {
   const body = '<a name="first"></a>\n## One\n## Two\n## Three\n';
   assert.match(
     toc('[1](#first) [2](#one) [3](#two)\n\n' + body),
-    /^\*\*Contents/,
+    /^## Generated table of contents/,
   );
   const nav =
     '<nav><a href="#first">A</a><a href="#two">B</a><a href="#three">C</a></nav>\n\n';
@@ -112,11 +120,58 @@ test('HTML anchor aliases are counted once per heading', () => {
 
 test('small local navigation does not suppress the document outline', () => {
   const text = sections + '[A](#a) [B](#b) [C](#c)\n### A\n### B\n### C\n';
-  assert.match(toc(text), /^\*\*Contents/);
+  assert.match(toc(text), /^## Generated table of contents/);
   const doc = documentIndex(
     'para <a id="prev"></a>\n\n## One\n## Two {.blue #second}\n## Three `{#code}`',
   );
   assert.deepEqual(doc.headings[0].ids, ['one']);
   assert.equal(doc.headings[1].ids[0], 'second');
   assert.ok(!doc.anchors.has('code'));
+});
+
+test('retain full author navigation unless a long branch needs its own outline', () => {
+  const intro = nav(10) + sections;
+  const body = '#### Part A\n' + 'text\n'.repeat(205) + '#### Part B\n';
+  const original = intro + body;
+  const result = toc(original, 200);
+  assert.ok(result.endsWith('\n\n---\n\n' + original));
+  assert.match(result, /^  - \[Part A\]/m);
+  assert.match(result, /If you only need specific sections/);
+  const covered = intro + '[A](#part-a) [B](#part-b)\n\n' + body;
+  assert.equal(toc(covered, 200), covered);
+  for (const tail of [
+    'text\n'.repeat(205),
+    '### Only\n' + 'text\n'.repeat(205),
+  ]) {
+    assert.equal(toc(intro + tail, 200), intro + tail);
+  }
+});
+test('recursively expand only oversized sections with final inclusive ranges', () => {
+  const text =
+    '## Start\n### Tiny\n## Middle\n### Inner\n#### Deep\n' +
+    'body\n'.repeat(10) +
+    '#### Deep 2\n### Other\n## Finish';
+  const result = contents(
+    text,
+    '---\nname: test\n---\n',
+    'SKILL.md',
+    'C:/agent',
+    7,
+  );
+  assert.doesNotMatch(result, /\[Tiny\]|C:\/agent/);
+  assert.match(result, /^    - \[Deep\]/m);
+  const lines = result.split('\n');
+  const pairs = [...result.matchAll(/lines (\d+)-(\d+)/g)].map(([, a, b]) => [
+    lines[a - 1],
+    lines[b - 1],
+  ]);
+  assert.deepEqual(pairs, [
+    ['## Start', '### Tiny'],
+    ['## Middle', '### Other'],
+    ['### Inner', '#### Deep 2'],
+    ['#### Deep', 'body'],
+    ['#### Deep 2', '#### Deep 2'],
+    ['### Other', '### Other'],
+    ['## Finish', '## Finish'],
+  ]);
 });
