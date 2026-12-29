@@ -1,7 +1,7 @@
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
-import { visit } from 'unist-util-visit';
+import { visit, SKIP } from 'unist-util-visit';
 import { toString } from 'mdast-util-to-string';
 import Slugger from 'github-slugger';
 import { posix } from 'node:path';
@@ -33,7 +33,7 @@ export function rewrite(text, lookup) {
         end.offset,
         node.type === 'definition' ? '' : (node.alt ?? toString(node)),
       ]);
-      return;
+      return SKIP;
     }
     const startUrl =
       node.type === 'definition'

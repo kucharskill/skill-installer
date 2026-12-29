@@ -13,6 +13,37 @@ import { resolve } from 'node:path';
 import { scan, create, add, remove, validate } from './library.js';
 cli.option('--library <dir>', 'source library', 'skills');
 const root = () => resolve(cli.opts().library);
+cli
+  .option('--no-publish', 'skip explicitly registered targets')
+  .hook('postAction', (_, cmd) => {
+    if (
+      cli.opts().publish &&
+      ['add', 'remove', 'update'].includes(cmd.name())
+    ) {
+      try {
+        for (const result of refresh(root())) report(result);
+      } catch (error) {
+        throw new Error(
+          'Library saved at ' +
+            root() +
+            '. Sync failed: ' +
+            error.message +
+            '. Resolve the conflict and run sync, without repeating ' +
+            cmd.name() +
+            '.',
+        );
+      }
+    }
+  });
+cli
+  .command('sync')
+  .description('Rebuild registered targets')
+  .option('--dry-run')
+  .action((opts) => {
+    const results = refresh(root(), opts.dryRun);
+    if (!results.length) console.log('No registered targets');
+    for (const result of results) report(result);
+  });
 function options(command) {
   return command
     .option('--author <author>', 'author or product slug')
@@ -111,6 +142,14 @@ cli
   .action((opts) =>
     report(compile(root(), resolve(opts.out), { limit: opts.toc })),
   );
+import { install, refresh } from './installer/index.js';
+cli
+  .command('install <target>')
+  .description('Build for an explicit skills directory')
+  .option('--agent <file>', 'existing agent Markdown file')
+  .option('--dry-run', 'preview changes without writing to the target')
+  .option('--register', 'remember target for future library changes')
+  .action((target, opts) => report(install(root(), target, opts)));
 try {
   if (process.argv.length === 2) cli.outputHelp();
   else await cli.parseAsync();

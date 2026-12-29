@@ -1,0 +1,72 @@
+import { href, label } from '../compiler/markdown.js';
+import { check } from '../metadata.js';
+
+const start = '<!-- SKILL_INSTALLER_START -->',
+  end = '<!-- SKILL_INSTALLER_END -->';
+export function section(all, base) {
+  const visible = [...all.values()].filter((x) => x.visible);
+  const rows = [
+    start,
+    '## Skill Installer',
+    '',
+    'Read the relevant local skills before acting. Choose alternatives by their descriptions.',
+  ];
+  function group(title, items) {
+    if (!items.length) return;
+    rows.push('', '### ' + title, '');
+    for (const item of items) {
+      const ids = item.members?.filter((x) => x.visible).map((x) => x.id) ?? [];
+      const names = [...new Set([...ids, ...item.children])];
+      rows.push(
+        '- [' +
+          item.id +
+          '](' +
+          href('', item.output, base) +
+          ') ' +
+          label(item.description),
+      );
+      if (names.length)
+        rows.push(
+          '  Includes ' +
+            names
+              .map((id) => id + ' (' + all.get(id).priority + ')')
+              .join(', ') +
+            '.',
+        );
+    }
+  }
+  group(
+    'Mandatory skills',
+    visible.filter((x) => x.priority === 'mandatory'),
+  );
+  group(
+    'Categories',
+    visible.filter((x) => x.members && x.priority !== 'mandatory'),
+  );
+  group(
+    'Standalone skills',
+    visible.filter(
+      (x) => !x.members && !x.categories.length && x.priority !== 'mandatory',
+    ),
+  );
+  return [...rows, end].join('\n');
+}
+
+export function merge(content, block) {
+  const eol = content.includes('\r\n') ? '\r\n' : '\n';
+  const value = block.replaceAll('\n', eol);
+  const a = content.indexOf(start),
+    b = content.indexOf(end);
+  if (a < 0 && b < 0)
+    return (
+      content + (content && !content.endsWith('\n') ? eol : '') + value + eol
+    );
+  check(
+    a >= 0 &&
+      b > a &&
+      a === content.lastIndexOf(start) &&
+      b === content.lastIndexOf(end),
+    'Invalid Skill Installer markers',
+  );
+  return content.slice(0, a) + value + content.slice(b + end.length);
+}

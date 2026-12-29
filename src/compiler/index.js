@@ -24,10 +24,18 @@ function origin(item, p) {
 export function build(root, stage, { base, limit = 200 } = {}) {
   check(Number.isSafeInteger(limit) && limit >= 0, 'Invalid TOC threshold');
   const items = scan(root);
-  check(items.length, 'No skills in ' + root);
+  check(items.length || (base && existsSync(root)), 'No skills in ' + root);
   const warnings = validate(items);
   const all = catalog(items);
-  check(all.size, 'No enabled skills');
+  for (const item of all.values()) {
+    if (!item.dir)
+      warnings.push(
+        'Generated category without a custom description: ' + item.id,
+      );
+    if (item.children.length)
+      item.description += ' Also includes: ' + item.children.join(', ') + '.';
+  }
+  check(all.size || base, 'No enabled skills');
   const paths = new Map(),
     outputs = new Set(),
     entries = [];
@@ -43,7 +51,17 @@ export function build(root, stage, { base, limit = 200 } = {}) {
           );
       check(!outputs.has(out.toLowerCase()), 'Output collision: ' + out);
       outputs.add(out.toLowerCase());
-      if (item.dir) paths.set(origin(item, slash(p)), out);
+      if (item.dir) {
+        paths.set(origin(item, slash(p)), out);
+        let folder = posix.dirname(slash(p)),
+          target = posix.dirname(out);
+        while (true) {
+          paths.set(origin(item, folder), target);
+          if (folder === '.') break;
+          folder = posix.dirname(folder);
+          target = posix.dirname(target);
+        }
+      }
       entries.push({ item, p, main, out });
     }
   }
@@ -66,13 +84,20 @@ export function build(root, stage, { base, limit = 200 } = {}) {
       Object.assign(header, {
         name: item.id,
         description: item.description,
-        metadata: { ...metadata, source: 'skill-installer' },
+        metadata: { ...metadata, 'skillhub-origin': 'skill-installer' },
       });
       prefix = '---\n' + stringify(header, { lineWidth: 0 }) + '---\n';
       if (base)
         prefix += 'Skill folder: ' + slash(join(base, dirname(out))) + '\n\n';
     }
-    const original = main ? item.body : readFileSync(src, 'utf8');
+    let original = main ? item.body : readFileSync(src, 'utf8');
+    if (!main) {
+      prefix =
+        /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\n---[ \t]*(?:\r?\n|$)/.exec(
+          original,
+        )?.[0] ?? '';
+      original = original.slice(prefix.length);
+    }
     let body = rewrite(original, (url) => {
       const [, raw, suffix] = /^([^?#]*)(.*)$/.exec(url);
       let path;
@@ -85,7 +110,7 @@ export function build(root, stage, { base, limit = 200 } = {}) {
         item,
         posix.join(posix.dirname(slash(p)), slash(path)),
       );
-      const target = paths.get(key);
+      const target = paths.get(key.replace(/\/$/, '')) ?? paths.get(key);
       if (target)
         return href(out, target, base).replace(/>$/, () => suffix + '>');
       warnings.push(out + ': unresolved ' + url);
