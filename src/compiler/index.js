@@ -170,8 +170,7 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
 
       const { source } = item.meta;
       const repo = source && gitTarget(source)?.repo;
-      const revision =
-        item.meta.hash?.replace(/^sha(?:1|256):/, '') ?? item.meta.revision;
+      const revision = item.meta.hash?.replace(/^sha(?:1|256):/, '');
       if (repo && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(revision)) {
         const part = key.slice(source.length + 1);
         if (!part.startsWith('..')) {

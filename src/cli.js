@@ -16,6 +16,7 @@ cli.option(
   '--home <dir>',
   'base directory for skills/ and config.json (default: SKILL_INSTALLER_HOME or ~/.skill-installer)',
 );
+let updated = false;
 const root = () => libraryRoot(cli.opts().home);
 cli
   .option('--no-publish', 'skip automatic publication')
@@ -23,7 +24,7 @@ cli
   .hook('postAction', (_, cmd) => {
     if (
       cli.opts().publish &&
-      ['add', 'remove', 'update'].includes(cmd.name())
+      (['add', 'remove'].includes(cmd.name()) || updated)
     ) {
       try {
         const results = refresh(root());
@@ -42,20 +43,12 @@ cli
             root() +
             '. Sync failed: ' +
             error.message +
-            '. Resolve the conflict and run sync, without repeating ' +
+            '. Resolve the conflict and run compile, without repeating ' +
             cmd.name() +
             '.',
         );
       }
     }
-  });
-cli
-  .command('sync')
-  .description('Rebuild configured targets or the temporary output')
-  .option('--dry-run')
-  .action((opts) => {
-    const results = refresh(root(), opts);
-    for (const result of results) report(result);
   });
 function options(command) {
   return command
@@ -88,7 +81,6 @@ options(
 )
   .option('--name <name>')
   .option('--main <file>', 'relative path to SKILL.md inside source')
-  .option('--path <folder>', 'skill folder inside source')
   .option('--ref <ref>', 'Git branch or tag')
   .action((source, opts) =>
     withSources(root(), async (load) => {
@@ -108,9 +100,11 @@ cli
         if (!item.meta.source) continue;
         try {
           const d = await load(item.meta.source, item.meta);
-          if (d.options.hash === item.meta.hash)
-            console.log(item.id + ' unchanged');
-          else report(add(root(), d.path, d.options, item, items));
+          if (!d.changed) console.log(item.id + ' unchanged');
+          else {
+            report(add(root(), d.path, d.options, item, items));
+            updated = true;
+          }
         } catch (error) {
           console.error(item.id + ': ' + error.message);
           process.exitCode = 1;
@@ -150,8 +144,9 @@ cli
 cli
   .command('compile')
   .description('Build configured targets or the temporary output')
-  .action(() => {
-    for (const result of refresh(root())) report(result);
+  .option('--dry-run', 'preview changes without writing to the target')
+  .action((opts) => {
+    for (const result of refresh(root(), opts)) report(result);
   });
 import { install, refresh } from './installer/index.js';
 cli

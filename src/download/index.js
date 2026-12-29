@@ -1,15 +1,15 @@
+import { githubPackage } from './github.js';
 import { startWork, finishWork } from '../work.js';
 import {
   mkdtempSync,
   readdirSync,
-  existsSync,
   readFileSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { location, gitTarget } from './location.js';
 import { resolve, join, dirname } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { git } from './git.js';
 import ssri from 'ssri';
 import { unpack } from './archive.js';
 import { registry } from './registry.js';
@@ -38,90 +38,60 @@ async function request(address, limit = 128 * 1024 * 1024) {
   return Buffer.concat(chunks);
 }
 
-function git(source, dir, ref) {
-  const url = source.replace(/^git\+|^git:/, '');
-  check(
-    /^https:\/\//.test(url) || existsSync(url),
-    'Use Git over HTTPS or a local Git repository',
-  );
-  if (url.startsWith('https:')) urlOf(url);
-  const run = (args) =>
-    execFileSync(
-      'git',
-      [
-        '-c',
-        'core.autocrlf=false',
-        '-c',
-        'core.hooksPath=' + join(dir, 'no-hooks'),
-        ...args,
-      ],
-      {
-        encoding: 'utf8',
-        timeout: 90000,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    ).trim();
-  const path = join(dir, 'repo');
-  run([
-    'clone',
-    '--quiet',
-    '--no-local',
-    '--depth',
-    '1',
-    ...(ref ? ['--branch', ref] : []),
-    '--',
-    url,
-    path,
-  ]);
-  const revision = run(['-C', path, 'rev-parse', 'HEAD']);
-  return {
-    path,
-    hash: (revision.length === 40 ? 'sha1:' : 'sha256:') + revision,
-    author: url.split('/').at(-2),
-  };
-}
-
-async function download(source, dir) {
+async function prepare(source, probe) {
   const target = gitTarget(source);
-  if (target) return git(target.url, dir, target.ref);
-  let pkg = { url: source };
-  if (/^(composer|npm):/.test(source))
-    pkg = await registry(source, async (url) => JSON.parse(await request(url)));
+  if (target) return git(target.url, target.ref, probe);
+  const json = async (url) => JSON.parse(await request(url));
+  const registered = /^(composer|npm):/.test(source);
+  const pkg = registered
+    ? await registry(source, json)
+    : ((await githubPackage(source, json)) ?? { url: source });
   let data;
-  if (/^https?:/.test(pkg.url)) {
-    data = await request(pkg.url);
-  } else {
+  if (!/^https?:/.test(pkg.url)) {
+    check(pkg.url === source, 'Expected HTTP(S) download');
     const path = safePath(resolve(source), '.');
-    if (statSync(path).isDirectory()) return { path, local: true };
+    if (statSync(path).isDirectory()) return { path };
     data = readFileSync(path);
   }
-
-  if (pkg.integrity)
-    check(ssri.checkData(data, pkg.integrity), 'npm integrity mismatch');
-  if (/\/SKILL\.md$/i.test(pkg.url)) writeFileSync(join(dir, 'SKILL.md'), data);
-  else await unpack(data, dir);
-  const top = readdirSync(dir, { withFileTypes: true });
-  const path =
-    pkg.author && top.length === 1 && top[0].isDirectory()
-      ? join(dir, top[0].name)
-      : dir;
+  const id = pkg.integrity || pkg.reference || pkg.digest;
+  if (!id) data ??= await request(pkg.url);
   return {
-    path,
-    hash: pkg.integrity || pkg.reference || 'sha256:' + hash(data),
     author: pkg.author,
+    hash: id || 'sha256:' + hash(data),
+    async fetch(dir) {
+      const bytes = data ?? (await request(pkg.url));
+      if (pkg.integrity)
+        check(ssri.checkData(bytes, pkg.integrity), 'npm integrity mismatch');
+      if (pkg.digest)
+        check('sha256:' + hash(bytes) === pkg.digest, 'GitHub digest mismatch');
+      if (/\/SKILL\.md$/i.test(pkg.url))
+        writeFileSync(join(dir, 'SKILL.md'), bytes);
+      else await unpack(bytes, dir);
+      const top = readdirSync(dir, { withFileTypes: true });
+      const strip =
+        (registered || pkg.strip) && top.length === 1 && top[0].isDirectory();
+      return { path: strip ? join(dir, top[0].name) : dir };
+    },
   };
 }
 
 export async function withSources(root, fn) {
-  const work = startWork(root, 'download');
+  let work;
   const cache = new Map();
   try {
-    return await fn(async (input, opts) => {
+    return await fn(async (input, opts = {}) => {
       const { source, main } = location(input, opts);
-      if (!cache.has(source))
-        cache.set(source, download(source, mkdtempSync(join(work, 'item-'))));
+      if (!cache.has(source)) cache.set(source, prepare(source, !!opts.hash));
       const d = await cache.get(source);
+      if (d.hash && d.hash === opts.hash)
+        return { changed: false, hash: d.hash };
+      if (d.fetch) {
+        work ??= startWork(root, 'download');
+        d.result ??= Promise.resolve().then(() =>
+          d.fetch(mkdtempSync(join(work, 'item-'))),
+        );
+        Object.assign(d, await d.result);
+      }
       const file = safePath(d.path, main);
       check(
         statSync(file, { throwIfNoEntry: false })?.isFile(),
@@ -132,22 +102,20 @@ export async function withSources(root, fn) {
           '. Use --main with the full relative path to SKILL.md.',
       );
       const path = dirname(file);
-      const { ref, path: oldPath, revision, version, sha256, ...tags } = opts;
+      const id = d.hash ?? 'sha256:' + treeHash(path);
+      if (id === opts.hash) return { changed: false, hash: id };
+      const { ref, ...tags } = opts;
       const author =
         opts.author || d.author?.toLowerCase().replace(/[^a-z0-9]+/g, '-');
       check(author, 'Specify --author <slug>');
       return {
+        changed: true,
         path,
-        options: {
-          ...tags,
-          source,
-          main,
-          author,
-          hash: d.local ? 'sha256:' + treeHash(path) : d.hash,
-        },
+        hash: id,
+        options: { ...tags, source, main, author, hash: id },
       };
     });
   } finally {
-    finishWork(work);
+    if (work) finishWork(work);
   }
 }

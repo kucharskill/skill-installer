@@ -7,12 +7,12 @@ Build a local collection of agent skills from local folders, repositories and pa
 This is a private preview. Use Node.js 22.12 or later and the project's existing dependencies. Run these commands from the project directory with a fresh `.tmp/demo` folder.
 
 ```sh
-node src/cli.js --home .tmp/demo create guide --category web --description "Review a web application."
+node src/cli.js --home .tmp/demo create guide --description "Review a web application."
 node src/cli.js --home .tmp/demo validate
 node src/cli.js --home .tmp/demo compile
 ```
 
-Open `skills/web-by-skillhub/SKILL.md` under the temporary directory printed by `compile`. It links to `guide-by-local/SKILL.md`. The warning about a generated category means you can supply your own introduction with `create web --type category`. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
+Open `skills/guide-by-local/SKILL.md` under the temporary directory printed by `compile`. The generated `AGENTS.md` lists the guide as a standalone skill. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
 
 ## Choose the home directory
 
@@ -26,9 +26,9 @@ For example, `--home E:/SkillData` selects `E:/SkillData/skills/` and `E:/SkillD
 
 ## Choose the output
 
-Run `compile` to rebuild configured targets or `sync --dry-run` to preview the plan. The same destination rules apply after `add`, `update` and `remove` unless you pass `--no-publish`.
+Run `compile` to rebuild configured targets or `compile --dry-run` to preview the plan. The same destination rules apply after `add`, `remove` and an `update` that changes the library unless you pass `--no-publish`.
 
-- With no configured targets, the CLI prints a stable directory under the system temporary folder. It contains `skills/` and an `AGENTS.md` containing only the generated section. On Windows the default home uses `%TEMP%/skill-installer/default/` under the temporary directory seen by Node. Launchers can override `TEMP`, so use the printed path. Other homes use a short hash of the home path. On Unix the parent directory includes the user ID. Temporary output can be cleared by the operating system.
+- With no configured targets, the CLI prints a stable directory under the system temporary folder. It contains `skills/` and an `AGENTS.md` initialized with the generated section. Subsequent builds preserve text outside that section. On Windows the default home uses `%TEMP%/skill-installer/default/` under the temporary directory seen by Node. Launchers can override `TEMP`, so use the printed path. Other homes use a short hash of the home path. On Unix the parent directory includes the user ID. Temporary output can be cleared by the operating system.
 - With targets, the CLI uses only the configured paths. An optional agent file must already exist. The CLI inserts or replaces its own section and preserves surrounding text. A missing file never redirects output to the temporary directory.
 - Generated skills use absolute paths. If you move a target, rebuild the skills for the new location.
 
@@ -37,7 +37,7 @@ Run `compile` to rebuild configured targets or `sync --dry-run` to preview the p
 A library stores a folder per skill. Edit the source library and treat compiled files as generated output.
 
 ```sh
-node src/cli.js --home .tmp/demo add https://github.com/statelyai/skills/tree/main/skills/xstate-v5 --category web
+node src/cli.js --home .tmp/demo add https://github.com/statelyai/skills/tree/main/skills/xstate-v5
 node src/cli.js --home .tmp/demo list
 node src/cli.js --home .tmp/demo update xstate-v5
 ```
@@ -52,9 +52,11 @@ Git imports require Git on PATH. The example downloads the repository and copies
 | npm | `npm:@team/package@latest --main skills/demo/SKILL.md` |
 | Composer | `composer:vendor/package --main skills/demo/SKILL.md` |
 
-Paths in ordinary archives include any top-level folder. For registry packages the installer strips a single enclosing folder. Provide `--author` when the source has no author. Use lowercase letters, digits and hyphens. The final ID, including `-by-` and the author, must fit in 64 characters.
+Paths in ordinary archives include any top-level folder. For GitHub source archives and registry packages the installer strips a single enclosing folder. Provide `--author` when the source has no author. Use lowercase letters, digits and hyphens. The final ID, including `-by-` and the author, must fit in 64 characters.
 
-Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. The separate `skillhub-snapshot` protects local edits. An update fetches the source before comparing its identifier. It preserves your Skill Installer tags and refuses to replace locally edited content. Run `update` without an ID to check every import. Failures are reported per skill.
+Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. The separate `skillhub-snapshot` protects local edits. Updates check the Git commit, npm integrity, Composer reference or GitHub release digest when available. For ordinary archives, the CLI compares the downloaded bytes by SHA-256 before extraction. It hashes local skill folders directly. It preserves your Skill Installer tags and refuses to replace locally edited content. Run `update` without an ID to check every import. Failures are reported per skill. Multiple skills can share one download. The CLI rebuilds once if any skill changed. Run `compile` explicitly after manual edits or to recreate missing output.
+
+Downloads and builds use a temporary `work/` folder for the selected home. Each command cleans up its own files and checks for abandoned work from earlier runs. A preview uses scratch space and leaves agent files and skill targets untouched.
 
 ## Organize and compile
 
@@ -65,7 +67,7 @@ To change an existing skill, edit its library copy of `SKILL.md`. For example, a
   skillhub-children: xstate-v5-by-statelyai
 ```
 
-Set `skillhub-visible: "false"` on XState if you want to reach it through the guide or category. Rebuild with `compile` or preview registered targets with `sync --dry-run`.
+Set `skillhub-visible: "false"` on XState if you want to reach it through the guide or category. Rebuild with `compile` or preview registered targets with `compile --dry-run`.
 
 - Pass comma-separated category names to `--category` and full skill IDs to `--children` or `--related`. Use `--priority mandatory`, `high`, `medium` or `low`.
 - Use `--visible false` for a shared skill that should be reached through links. It compiles to `_assets/<id>/index.md`. Use `--enabled false` to omit a skill.
@@ -92,6 +94,6 @@ Omitting `--dry-run` writes to the selected target. Add `--register` to remember
 }
 ```
 
-You can also edit this file directly. The next sync, compile or automatic publication uses the paths immediately. Removing or changing a path leaves the old copies and instructions in place. Use `sync --dry-run` to preview changes.
+You can also edit this file directly. The next compile or automatic publication uses the paths immediately. Removing or changing a path leaves the old copies and instructions in place. Use `compile --dry-run` to preview changes.
 
 Skill Installer manages entire folders marked with `metadata.skillhub-origin: skill-installer` in `<id>/SKILL.md` or `_assets/<id>/index.md`. A rebuild replaces changed folders and removes obsolete ones, including local edits and extra files inside them. Keep your changes in the library. Unmarked folders stay untouched. A name collision stops the build for that target. Use a separate target for each library.

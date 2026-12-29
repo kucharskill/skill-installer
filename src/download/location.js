@@ -5,7 +5,8 @@ export function location(input, opts = {}) {
   let source = input
     .replace(/^npx:/, 'npm:')
     .replace(/^github:/, 'https://github.com/');
-  let { ref, main, path } = opts;
+  let { ref, main } = opts;
+  let path;
   const git = gitSource.test(source);
   if (git && source.includes('#')) {
     const i = source.lastIndexOf('#');
@@ -32,12 +33,16 @@ export function location(input, opts = {}) {
         : tail;
     if (
       embedded &&
-      (opts.main !== undefined || opts.path !== undefined) &&
-      location(repo, { main, path }).main !==
-        location(repo, { path: embedded }).main
+      main !== undefined &&
+      posix.normalize(main.replaceAll('\\', '/')) !==
+        posix.normalize(
+          /(^|\/)SKILL\.md$/.test(embedded)
+            ? embedded
+            : posix.join(embedded, 'SKILL.md'),
+        )
     )
-      throw Error('GitHub path conflicts with --main or --path');
-    path ??= embedded;
+      throw Error('GitHub path conflicts with --main');
+    path = embedded;
     source = repo + (ref ? '/tree/' + encodeURIComponent(ref) : '');
   } else if (git) {
     if (source.startsWith('git:') && !source.startsWith('git:https:'))
@@ -50,8 +55,6 @@ export function location(input, opts = {}) {
       if (basename(source) === 'SKILL.md') source = dirname(source);
     }
   }
-  if (main !== undefined && opts.path !== undefined)
-    throw Error('Choose --main or --path');
   main = (main ?? path ?? '').replaceAll('\\', '/');
   if (/^(?:\/|[a-z]:)|(?:^|\/)\.\.(?:\/|$)/i.test(main))
     throw Error('Path outside source: ' + main);

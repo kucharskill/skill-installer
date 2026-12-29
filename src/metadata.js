@@ -34,18 +34,18 @@ export function frontmatter(text) {
   return { doc, body };
 }
 
+const managedTag =
+  /^skillhub-(source|main|hash|author|snapshot|name|title|description|category|type|priority|children|related|visible|enabled)$/;
 export function parse(text, overrides = {}) {
   const { doc, body } = frontmatter(text);
   if (overrides.hash && doc.has('metadata'))
-    for (const key of [
-      'ref',
-      'path',
-      'version',
-      'revision',
-      'sha256',
-      'snapshot',
-    ])
-      doc.deleteIn(['metadata', 'skillhub-' + key]);
+    for (const key of doc.get('metadata').items.map((pair) => pair.key.value))
+      if (
+        typeof key === 'string' &&
+        key.startsWith('skillhub-') &&
+        (!managedTag.test(key) || key === 'skillhub-snapshot')
+      )
+        doc.deleteIn(['metadata', key]);
   for (const [key, value] of Object.entries(overrides)) {
     if (value !== undefined)
       doc.setIn(['metadata', 'skillhub-' + key], String(value));
@@ -58,15 +58,11 @@ export function parse(text, overrides = {}) {
   );
   const meta = Object.fromEntries(
     Object.entries(metadata)
-      .filter(([k]) => k.startsWith('skillhub-'))
+      .filter(([k]) => managedTag.test(k))
       .map(([k, v]) => [k.slice(9), v]),
   );
-  if (meta.source) {
-    const normalized = location(meta.source, meta);
-    if (!meta.main) delete meta.path;
-    Object.assign(meta, normalized);
-    delete meta.ref;
-  }
+  if (meta.source)
+    Object.assign(meta, location(meta.source, { main: meta.main }));
   const list = (key) => [
     ...new Set(
       String(meta[key] ?? '')

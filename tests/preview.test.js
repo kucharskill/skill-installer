@@ -46,7 +46,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
     writeFileSync(join(target, 'demo-by-local', 'SKILL.md'), 'own');
     assert.throws(() => run('install', target, '--dry-run'), /Unmanaged/);
   }
-  assert.match(run('sync', '--dry-run'), /Temporary output/);
+  assert.match(run('compile', '--dry-run'), /Temporary output/);
   const refs = join(root, 'demo', 'references');
   mkdirSync(refs);
   const head = '---\nname: text\n---\n';
@@ -99,9 +99,9 @@ test('sync reads only the selected home and validates the target paths before pr
   const save = (targets) =>
     writeFileSync(config, '\ufeff' + JSON.stringify({ targets }));
   save([{ target, agent }, { target: join(dir, 'other') }]);
-  const sync = () => run('--home', home, 'sync', '--dry-run');
+  const sync = () => run('--home', home, 'compile', '--dry-run');
   run('create', 'isolated');
-  assert.match(run('sync', '--dry-run'), /Temporary output/);
+  assert.match(run('compile', '--dry-run'), /Temporary output/);
   assert.equal(sync().match(/Preview only/g).length, 2);
   const preview = run(
     '--home',
@@ -131,7 +131,7 @@ test('unconfigured homes produce isolated temporary bundles with just the manage
   const cmd = (...args) => run('--home', home, ...args);
   cmd('create', 'guide');
   const pathOf = (result) => result.match(/Temporary output: (.+)/)[1];
-  const preview = cmd('sync', '--dry-run');
+  const preview = cmd('compile', '--dry-run');
   const output = pathOf(preview);
   assert.equal(basename(output), 'default');
   assert.deepEqual(readdirSync(output), ['work']);
@@ -149,7 +149,7 @@ test('unconfigured homes produce isolated temporary bundles with just the manage
   assert.ok(!existsSync(join(home, 'config.json')));
   assert.ok(!existsSync(join(dir, 'dist')));
   assert.match(cmd('compile'), /0 changes/);
-  assert.match(cmd('sync'), /0 changes/);
+  assert.throws(() => cmd('sync'), /unknown command/);
   const other = pathOf(
     run('add', join(home, 'skills', 'guide'), '--author', 'copy'),
   );
@@ -175,14 +175,14 @@ test('configured paths never create missing agent files or fall back to temp', (
   run('create', 'demo');
   const agent = join(dir, 'missing.md'),
     target = join(dir, 'target');
-  const temp = run('sync', '--dry-run').match(/Temporary output: (.+)/)[1];
+  const temp = run('compile', '--dry-run').match(/Temporary output: (.+)/)[1];
   writeFileSync(
     join(dir, 'config.json'),
     JSON.stringify({ targets: [{ target, agent }] }),
   );
   assert.throws(() => run('compile'), /Missing agent file/);
-  assert.throws(() => run('update'), /Missing agent file/);
-  assert.throws(() => run('sync', '--dry-run'), /Missing agent file/);
+  assert.doesNotThrow(() => run('update'));
+  assert.throws(() => run('compile', '--dry-run'), /Missing agent file/);
   assert.ok(
     !existsSync(agent) &&
       !existsSync(join(temp, 'skills')) &&
@@ -227,7 +227,7 @@ test('sync replaces and removes only tagged skill directories, including hidden 
       '---\nmetadata: {skillhub-origin: other}\n---',
     );
   }
-  run('sync');
+  run('compile');
   assert.ok(!existsSync(extra));
   assert.match(run('compile'), /0 changes/);
   run('remove', 'guide');

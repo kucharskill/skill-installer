@@ -32,6 +32,7 @@ test('GitHub folder, blob and stored entry share one address', () => {
   );
   assert.throws(() => location(source, { main: '../SKILL.md' }), /outside/);
 });
+import { hash } from '../src/files.js';
 import { add } from '../src/library.js';
 
 const sample = '---\nname: demo\ndescription: Hello\n---\nBody\n';
@@ -42,8 +43,17 @@ test('safe updates preserve local edits and tags', (t) => {
   const source = join(dir, 'original');
   mkdirSync(source);
   const original = join(source, 'SKILL.md');
-  writeFileSync(original, sample);
+  writeFileSync(
+    original,
+    sample.replace(
+      '---\nBody',
+      'metadata:\n  skillhub-title: Custom\n  skillhub-revision: old\n---\nBody',
+    ),
+  );
   run('add', source, '--author', 'user', '--priority', 'high');
+  const imported = readFileSync(join(root, 'demo', 'SKILL.md'), 'utf8');
+  assert.match(imported, /skillhub-title: Custom/);
+  assert.doesNotMatch(imported, /skillhub-revision/);
   assert.match(run('update'), /unchanged/);
   writeFileSync(original, sample + 'v2');
   run('update');
@@ -88,7 +98,7 @@ test('HTTP ZIP shared across two paths, invalid paths refused', async (t) => {
       assert.match(d.options.hash, /^sha256:/);
       add(root, d.path, d.options);
     }
-    await assert.rejects(load(url, { path: '../escape' }), /outside/);
+    await assert.rejects(load(url, { main: '../escape/SKILL.md' }), /outside/);
   });
   assert.equal(hits, 1);
   assert.deepEqual(readdirSync(join(temporaryOutput(root, true), 'work')), []);
@@ -112,6 +122,26 @@ test('Git import and npm/Composer registry archives without package execution', 
     'Initial',
   );
   run('add', 'git:' + repo, '--author', 'git');
+  assert.match(run('update'), /unchanged/);
+  git(
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.org',
+    'tag',
+    '-a',
+    'release',
+    '-m',
+    'test',
+  );
+  await withSources(root, async (load) => {
+    const d = await load('git:' + repo, {
+      ref: 'release',
+      author: 'example',
+      hash: 'sha1:' + git('rev-parse', 'HEAD').toString().trim(),
+    });
+    assert.equal(d.changed, false);
+  });
   const data = await buffer(
     tar.c({ cwd: dir, gzip: true }, ['package/SKILL.md']),
   );
@@ -141,4 +171,103 @@ test('Git import and npm/Composer registry archives without package execution', 
     }
   });
   assert.equal(run('list').split('\n').length, 3);
+});
+
+test('provider checks skip downloads per skill and reuse the payload for changed siblings', async (t) => {
+  const { root } = fixture(t);
+  const zip = new yazl.ZipFile();
+  zip.addBuffer(Buffer.from(sample), 'repo/SKILL.md');
+  zip.end();
+  const data = await buffer(zip.outputStream);
+  const digest = 'sha256:' + hash(data),
+    sha = 'a'.repeat(40);
+  const release = 'https://github.com/org/demo/releases/download/v1/demo.zip';
+  const dist = {
+    reference: sha,
+    integrity: ssri.fromData(data).toString(),
+    url: 'https://example.org/demo.zip',
+    tarball: 'https://example.org/demo.zip',
+  };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (u) => {
+    if (u.hostname === 'registry.npmjs.org')
+      return Response.json({
+        'dist-tags': { latest: '1.0.0' },
+        versions: { '1.0.0': { dist } },
+      });
+    if (u.hostname === 'packagist.org')
+      return Response.json({ package: { versions: { '1.0.0': { dist } } } });
+    if (u.pathname.includes('/commits/')) return Response.json({ sha });
+    if (u.hostname === 'api.github.com')
+      return Response.json({
+        assets: [{ name: 'demo.zip', browser_download_url: release, digest }],
+      });
+    requests.push(u.href);
+    return new Response(data);
+  });
+  for (const [source, id, main] of [
+    ['npm:demo', dist.integrity],
+    ['composer:vendor/demo', sha],
+    ['https://github.com/org/demo/archive/refs/heads/main.zip', 'sha1:' + sha],
+    [
+      release.replace('/download/v1/', '/latest/download/'),
+      digest,
+      'repo/SKILL.md',
+    ],
+  ]) {
+    await withSources(root, async (load) => {
+      const n = requests.length;
+      assert.deepEqual(await load(source, { hash: id, main }), {
+        changed: false,
+        hash: id,
+      });
+      assert.equal(requests.length, n);
+      for (const old of ['old', 'older']) {
+        const result = await load(source, { hash: old, main });
+        assert.equal(result.hash, id);
+        assert.equal(result.changed, true);
+        assert.equal(
+          readFileSync(join(result.path, 'SKILL.md'), 'utf8'),
+          sample,
+        );
+      }
+      assert.equal(requests.length, n + 1);
+    });
+  }
+  assert.equal(requests.at(-1), release);
+  assert.ok(requests.at(-2).endsWith('/archive/' + sha + '.zip'));
+});
+test('a matching HTTP hash avoids extracting or compiling even for non-archive bytes', async (t) => {
+  const { root } = fixture(t);
+  const data = Buffer.from('not an archive');
+  t.mock.method(globalThis, 'fetch', async () => new Response(data));
+  await withSources(root, async (load) =>
+    assert.equal(
+      (
+        await load('https://example.org/release.zip', {
+          hash: 'sha256:' + hash(data),
+        })
+      ).changed,
+      false,
+    ),
+  );
+});
+
+test('two changed skills rebuild once, unchanged imports skip compilation', (t) => {
+  const { run, dir } = fixture(t);
+  const sources = ['first', 'second'].map((name) => {
+    const folder = join(dir, name);
+    mkdirSync(folder);
+    const file = join(folder, 'SKILL.md');
+    const text = sample.replace('name: demo', 'name: ' + name);
+    writeFileSync(file, text);
+    run('add', folder, '--author', 'example');
+    return () => writeFileSync(file, text + 'updated');
+  });
+  assert.doesNotMatch(run('update'), /Temporary output/);
+  for (const change of sources) change();
+  const output = run('update');
+  assert.equal(output.match(/Temporary output/g).length, 1);
+  assert.match(output, /2 changes/);
+  assert.match(run('compile'), /0 changes/);
 });

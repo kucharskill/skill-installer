@@ -98,3 +98,8 @@ test('library precedence and user defaults are independent of the working direct
   );
   assert.ok(!existsSync(join(other, 'skills')));
 });
+
+test('retired path option is rejected', (t) => {
+  const { run } = fixture(t);
+  assert.throws(() => run('add', 'unused', '--path', 'demo'), /unknown option/);
+});
