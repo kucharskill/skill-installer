@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fixture } from './fixture.js';
 import { merge } from '../src/installer/agents.js';
-import { rewrite } from '../src/compiler/markdown.js';
+import { rewrite, contents } from '../src/compiler/markdown.js';
 
 test('preview respects absolute paths and leaves target and agent untouched', (t) => {
   const { dir, root, run } = fixture(t);
@@ -58,4 +58,34 @@ test('nested edits cannot corrupt following text', () => {
     ),
     'logo TAIL',
   );
+});
+
+test('only actual links to headings suppress generated contents', () => {
+  for (const nav of [
+    '[Go](#%C5%82%C3%B3d%C5%BA)',
+    '[Go][city]\n\n[city]: #łódź',
+  ]) {
+    const text = nav + '\n\n# Łódź\n';
+    assert.equal(contents(text, '', 'notes.md', null, 1), text);
+  }
+  assert.match(
+    contents('[bad](#gone) \n\n`[Go](#demo)`\n# Demo', '', 'notes.md', null, 1),
+    /Contents/,
+  );
+});
+test('parent before child, unique discovery via category, strict validation', (t) => {
+  const { run, dir } = fixture(t);
+  run('create', 'games', '--category', 'web', '--children', 'state-by-local');
+  assert.throws(() => run('validate'), /missing/);
+  const preview = () =>
+    run('install', join(dir, 'target'), '--dry-run').split(
+      '<!-- SKILL_INSTALLER_START -->',
+    )[1];
+  assert.doesNotMatch(preview(), /state-by-local/);
+  run('create', 'state', '--visible', 'false');
+  run('create', 'web', '--type', 'category');
+  const text = preview();
+  assert.equal(text.match(/state-by-local/g).length, 1);
+  assert.match(text, /web-by-local/);
+  run('validate');
 });

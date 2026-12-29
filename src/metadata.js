@@ -77,6 +77,10 @@ export function parse(text, overrides = {}) {
     return value === 'true';
   };
   const id = slug(slug(meta.name ?? name) + '-by-' + slug(meta.author));
+  check(
+    !('type' in meta) || meta.type === 'category',
+    'Invalid type for ' + id,
+  );
   const priority = meta.priority ?? 'medium';
   check(
     ['mandatory', 'high', 'medium', 'low'].includes(priority),

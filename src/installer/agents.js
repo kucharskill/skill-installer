@@ -1,3 +1,4 @@
+import { included } from '../compiler/catalog.js';
 import { href, label } from '../compiler/markdown.js';
 import { check } from '../metadata.js';
 
@@ -15,8 +16,7 @@ export function section(all, base) {
     if (!items.length) return;
     rows.push('', '### ' + title, '');
     for (const item of items) {
-      const ids = item.members?.filter((x) => x.visible).map((x) => x.id) ?? [];
-      const names = [...new Set([...ids, ...item.children])];
+      const names = included(item, all);
       rows.push(
         '- [' +
           item.id +

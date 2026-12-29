@@ -12,7 +12,7 @@ import { stringify } from 'yaml';
 import { scan, validate } from '../library.js';
 import { check } from '../metadata.js';
 import { files, inside, replaceDir, hash, safePath } from '../files.js';
-import { catalog, links } from './catalog.js';
+import { catalog, links, nativeDescription } from './catalog.js';
 import { contents, href, rewrite, slash } from './markdown.js';
 
 function origin(item, p) {
@@ -27,15 +27,13 @@ export function build(root, stage, { base, limit = 200 } = {}) {
   check(Number.isSafeInteger(limit) && limit >= 0, 'Invalid TOC threshold');
   const items = scan(root);
   check(items.length || (base && existsSync(root)), 'No skills in ' + root);
-  const warnings = validate(items);
+  const warnings = validate(items, false);
   const all = catalog(items);
   for (const item of all.values()) {
     if (!item.dir)
       warnings.push(
         'Generated category without a custom description: ' + item.id,
       );
-    if (item.children.length)
-      item.description += ' Also includes: ' + item.children.join(', ') + '.';
   }
   check(all.size || base, 'No enabled skills');
   const paths = new Map(),
@@ -85,7 +83,7 @@ export function build(root, stage, { base, limit = 200 } = {}) {
       );
       Object.assign(header, {
         name: item.id,
-        description: item.description,
+        description: nativeDescription(item, all),
         metadata: { ...metadata, 'skillhub-origin': 'skill-installer' },
       });
       prefix = '---\n' + stringify(header, { lineWidth: 0 }) + '---\n';

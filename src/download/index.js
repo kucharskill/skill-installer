@@ -125,7 +125,16 @@ export async function withSources(root, fn) {
       if (!cache.has(source))
         cache.set(source, download(source, mkdtempSync(join(work, 'item-'))));
       const d = await cache.get(source);
-      const path = dirname(safePath(d.path, main));
+      const file = safePath(d.path, main);
+      check(
+        statSync(file, { throwIfNoEntry: false })?.isFile(),
+        'Missing ' +
+          main +
+          ' in ' +
+          source +
+          '. Use --main with the full relative path to SKILL.md.',
+      );
+      const path = dirname(file);
       const { ref, path: oldPath, revision, version, sha256, ...tags } = opts;
       const author =
         opts.author || d.author?.toLowerCase().replace(/[^a-z0-9]+/g, '-');

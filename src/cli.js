@@ -50,6 +50,7 @@ function options(command) {
     .option('--title <text>')
     .option('--description <text>')
     .option('--category <list>')
+    .option('--type <type>', 'declare a category with --type category')
     .option('--priority <level>')
     .option('--children <list>')
     .option('--related <list>')

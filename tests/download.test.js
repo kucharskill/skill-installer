@@ -20,6 +20,10 @@ test('GitHub folder, blob and stored entry share one address', () => {
     source.replace('/tree/', '/blob/') + '/' + main,
   ])
     assert.deepEqual(location(url), { source, main });
+  assert.throws(
+    () => location(source + '/skills/Demo', { main: 'SKILL.md' }),
+    /conflicts/,
+  );
   assert.deepEqual(location(source, { main }), { source, main });
   assert.equal(
     gitTarget(location('github:Owner/Repo', { ref: 'feature/X' }).source).ref,

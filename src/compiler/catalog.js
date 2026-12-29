@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 import { href, label } from './markdown.js';
-import { check } from '../metadata.js';
+import { check, slug } from '../metadata.js';
 
 const priorities = ['mandatory', 'high', 'medium', 'low'];
 export function catalog(items) {
@@ -23,28 +23,21 @@ export function catalog(items) {
   }
   const byId = new Map(skills.map((x) => [x.id, x]));
   for (const [name, members] of groups) {
-    const defined = skills.find(
-      (x) =>
-        x.id === name ||
-        ((x.meta.name ?? x.name) === name && !members.includes(x)),
+    const definitions = skills.filter(
+      (x) => x.meta.type === 'category' && (x.meta.name ?? x.name) === name,
     );
+    check(definitions.length <= 1, 'Duplicate category: ' + name);
+    const defined = definitions[0];
     if (defined) {
       defined.members = members;
       continue;
     }
-    const id = name + '-by-skillhub';
+    const id = slug(name + '-by-skillhub');
     check(!byId.has(id), 'Duplicate category ID ' + id);
     const group = {
       id,
-      description:
-        'Choose skills for ' +
-        name +
-        ': ' +
-        members
-          .filter((x) => x.visible)
-          .map((x) => x.id)
-          .join(', ') +
-        '.',
+      description: 'Choose skills for ' + name + '.',
+      priority: 'medium',
       output: posix.join(id, 'SKILL.md'),
       body: '# ' + name + '\n',
       meta: {},
@@ -56,6 +49,26 @@ export function catalog(items) {
     byId.set(id, group);
   }
   return byId;
+}
+
+export function included(item, all) {
+  const members = (item.members ?? []).filter((s) => s.visible && s !== item);
+  return [
+    ...new Set([
+      ...members.flatMap((s) => [s.id, ...s.children]),
+      ...item.children,
+    ]),
+  ].filter((id) => all.has(id) && id !== item.id);
+}
+
+export function nativeDescription(item, all) {
+  let text = item.description;
+  for (const [i, id] of included(item, all).entries()) {
+    const next = text + (i ? ', ' : ' Also includes: ') + id;
+    if (next.length + 1 > 1024) break;
+    text = next;
+  }
+  return text === item.description ? text : text + '.';
 }
 
 export function links(item, byId, base) {

@@ -64,13 +64,31 @@ export function contents(body, prefix, file, base, limit) {
   if (lines <= limit) return prefix + body;
   const slugger = new Slugger();
   const headings = [];
-  visit(parser.parse(body), 'heading', (h) => {
+  const tree = parser.parse(body);
+  const anchors = new Set();
+  const refs = new Set();
+  visit(tree, 'linkReference', (n) => {
+    refs.add(n.identifier);
+  });
+  visit(tree, ['link', 'definition'], (n) => {
+    if (n.type === 'definition' && !refs.has(n.identifier)) return;
+    const [path, id] = n.url.split('#');
+    if (!id || (path && path !== href(file, file, base).slice(1, -1))) return;
+    try {
+      anchors.add(decodeURIComponent(id));
+    } catch {
+      /* malformed fragment */
+    }
+  });
+  let linked = false;
+  visit(tree, 'heading', (h) => {
     const title = toString(h);
     const anchor = slugger.slug(title);
+    if (anchors.has(anchor)) linked = true;
     if (h.depth <= 2 || title === 'Related skills')
       headings.push({ title, anchor, line: h.position.start.line });
   });
-  if (!headings.length) return prefix + body;
+  if (linked || !headings.length) return prefix + body;
   const offset = prefix.split('\n').length - 1 + headings.length + 3;
   const target = base ? href(file, file, base).slice(1, -1) : '';
   const toc = headings.map(({ title, anchor, line }, i) => {

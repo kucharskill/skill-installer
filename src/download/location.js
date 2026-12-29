@@ -22,14 +22,22 @@ export function location(input, opts = {}) {
     const repo =
       'https://github.com/' + github[1].toLowerCase().replace(/\.git$/, '');
     ref ||= github[3] && decodeURIComponent(github[3]);
-    if (github[2] === 'blob' && !github[4]?.endsWith('SKILL.md'))
+    if (github[2] === 'blob' && !/(^|\/)SKILL\.md$/.test(github[4]))
       throw Error('Expected GitHub blob for SKILL.md');
     const tail = decodeURIComponent(github[4] || '');
     const branchTail = ref?.split('/').slice(1).join('/');
-    path ??=
+    const embedded =
       branchTail && (tail === branchTail || tail.startsWith(branchTail + '/'))
         ? tail.slice(branchTail.length + 1)
         : tail;
+    if (
+      embedded &&
+      (opts.main !== undefined || opts.path !== undefined) &&
+      location(repo, { main, path }).main !==
+        location(repo, { path: embedded }).main
+    )
+      throw Error('GitHub path conflicts with --main or --path');
+    path ??= embedded;
     source = repo + (ref ? '/tree/' + encodeURIComponent(ref) : '');
   } else if (git) {
     if (source.startsWith('git:') && !source.startsWith('git:https:'))

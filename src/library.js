@@ -120,10 +120,6 @@ export function add(root, source, options, previous) {
   }
   const paths = files(dir);
   check(paths.includes('SKILL.md'), 'Expected exact filename SKILL.md');
-  for (const [, url] of item.body.matchAll(/\]\(<?([.][.][^)> ]*)/g)) {
-    if (!inside(dir, resolve(dir, url)))
-      warnings.push('External relative link: ' + url);
-  }
   replaceDir(
     dest,
     (stage) => {
@@ -146,7 +142,7 @@ export function add(root, source, options, previous) {
 function snapshot(dir) {
   const item = parse(readFileSync(join(dir, 'SKILL.md'), 'utf8'));
   for (const key of Object.keys(item.doc.toJS().metadata ?? {}))
-    if(key.startsWith('skillhub-'))item.doc.deleteIn(['metadata',key]);
+    if (key.startsWith('skillhub-')) item.doc.deleteIn(['metadata', key]);
   return hash(
     JSON.stringify([
       render(item),
