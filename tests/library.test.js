@@ -27,3 +27,13 @@ test('create, preserve upstream resources and guard references', (t) => {
   run('remove', 'demo');
   assert.equal(run('list'), '');
 });
+
+test('validate reports all invalid entries and refuses a missing library', (t) => {
+  const { root, run } = fixture(t);
+  assert.throws(() => run('validate'), /Missing library/);
+  for (const id of ['one', 'two']) run('create', id);
+  for (const id of ['one', 'two'])
+    writeFileSync(join(root, id, 'SKILL.md'), 'bad');
+  assert.throws(() => run('validate'), /one[\s\S]*two/);
+  assert.throws(() => run('compile'), /one[\s\S]*two/);
+});

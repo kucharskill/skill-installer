@@ -44,15 +44,35 @@ export function files(root, dir = root, all = false) {
     });
 }
 
-export function treeHash(dir) {
-  return hash(
-    JSON.stringify(
-      files(dir).map((p) => [
-        p.split(sep).join('/'),
-        hash(readFileSync(join(dir, p))),
-      ]),
-    ),
-  );
+export function inventory(
+  dir,
+  { all = false, skip, load = readFileSync } = {},
+) {
+  return files(dir, dir, all)
+    .filter((p) => p !== skip)
+    .map((p) => [p.split(sep).join('/'), hash(load(join(dir, p)))]);
+}
+export const treeHash = (dir) => hash(JSON.stringify(inventory(dir)));
+
+export function move(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return renameSync(from, to);
+    } catch (error) {
+      if (
+        process.platform !== 'win32' ||
+        !['EPERM', 'EBUSY', 'EACCES'].includes(error.code) ||
+        attempt >= 4
+      )
+        throw error;
+      Atomics.wait(
+        new Int32Array(new SharedArrayBuffer(4)),
+        0,
+        0,
+        25 * 2 ** attempt,
+      );
+    }
+  }
 }
 
 export function replaceDir(dest, build, replace = false) {
@@ -67,12 +87,12 @@ export function replaceDir(dest, build, replace = false) {
         replace && lstatSync(dest).isDirectory(),
         'Already exists: ' + dest,
       );
-      renameSync(dest, backup);
+      move(dest, backup);
     }
     try {
-      renameSync(stage, dest);
+      move(stage, dest);
     } catch (error) {
-      if (existsSync(backup)) renameSync(backup, dest);
+      if (existsSync(backup)) move(backup, dest);
       throw error;
     }
     if (existsSync(backup)) rmSync(backup, { recursive: true });

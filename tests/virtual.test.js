@@ -33,3 +33,28 @@ test('simulate target writes, repeated sync and rollback entirely in memory', (t
   assert.throws(simulate, /locked/);
   assert.deepEqual(disk, before);
 });
+
+test('interrupted write resumes only with known contents', (t) => {
+  const { root, dir, run } = fixture(t);
+  run('create', 'demo');
+  const target = join(dir, 'virtual');
+  let disk = new Map(),
+    interrupted;
+  const io = {
+    readCurrent: (p) => disk.get(p) ?? null,
+    write(p, v) {
+      disk.set(p, v);
+      if (p.endsWith('SKILL.md')) interrupted = new Map(disk);
+    },
+  };
+  const sync = () => install(root, target, {}, io);
+  sync();
+  disk = interrupted;
+  assert.match(sync().id, /1 changes/);
+  assert.match(sync().id, /0 changes/);
+  disk.set(
+    join(target, 'demo-by-local', 'SKILL.md'),
+    Buffer.from('local edits'),
+  );
+  assert.throws(sync, /edited/);
+});

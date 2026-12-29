@@ -5,40 +5,53 @@ import {
   readdirSync,
   copyFileSync,
   mkdirSync,
-  renameSync,
 } from 'node:fs';
 import { join, dirname, resolve, basename } from 'node:path';
 import { stringify } from 'yaml';
 import { randomUUID } from 'node:crypto';
 import { parse, render, check, slug } from './metadata.js';
-import { hash, files, safePath, replaceDir, inside } from './files.js';
+import {
+  hash,
+  files,
+  inventory,
+  move,
+  safePath,
+  replaceDir,
+  inside,
+} from './files.js';
 
-export function scan(root) {
-  if (!existsSync(root)) return [];
+export function scan(root, { optional = false, errors } = {}) {
+  if (optional && !existsSync(root)) return [];
+  check(existsSync(root), 'Missing library: ' + root);
   safePath(root, '.');
-  return readdirSync(root, { withFileTypes: true })
-    .filter((e) => !e.name.startsWith('.') && e.isDirectory())
-    .map((e) => {
-      const dir = join(root, e.name);
-      const file = safePath(dir, 'SKILL.md');
-      try {
-        return { ...parse(readFileSync(file, 'utf8')), dir };
-      } catch (error) {
-        throw new Error(file + ': ' + error.message);
-      }
-    });
+  const issues = errors ?? [],
+    items = [];
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || !entry.isDirectory()) continue;
+    const dir = join(root, entry.name);
+    try {
+      items.push({
+        ...parse(readFileSync(safePath(dir, 'SKILL.md'), 'utf8')),
+        dir,
+      });
+    } catch (error) {
+      issues.push(dir + ': ' + error.message);
+    }
+  }
+  if (!errors) check(!issues.length, issues.join('\n'));
+  return items;
 }
 
-export function validate(items, strict = true) {
+export function validate(items, strict = true, errors = []) {
   const active = new Map(),
     warnings = [];
   for (const item of items) {
-    check(
-      !active.has(item.id),
-      'Duplicate skill ID: ' +
-        item.id +
-        '. Set a different --author or --name.',
-    );
+    if (active.has(item.id))
+      errors.push(
+        'Duplicate skill ID: ' +
+          item.id +
+          '. Set a different --author or --name.',
+      );
     active.set(item.id, item);
   }
   for (const item of items) if (!item.enabled) active.delete(item.id);
@@ -46,21 +59,24 @@ export function validate(items, strict = true) {
     done = new Set();
   function visit(item) {
     if (done.has(item)) return;
-    check(!stack.has(item), 'Child cycle through ' + item.id);
+    if (stack.has(item)) {
+      errors.push('Child cycle through ' + item.id);
+      return;
+    }
     stack.add(item);
     for (const key of ['children', 'related'])
       for (const id of item[key]) {
         const target = active.get(id);
         if (!target) {
           const msg = item.id + ': missing or disabled ' + id;
-          check(!strict || key === 'related', msg);
-          warnings.push(msg);
+          (strict && key === 'children' ? errors : warnings).push(msg);
         } else if (key === 'children') visit(target);
       }
     stack.delete(item);
     done.add(item);
   }
   for (const item of active.values()) visit(item);
+  check(!errors.length, errors.join('\n'));
   return warnings;
 }
 
@@ -76,14 +92,20 @@ export function create(root, name, options) {
     (options.title || name) +
     '\n';
   const skill = parse(text, options);
-  const warnings = validate([...scan(root), skill], false);
+  const warnings = validate([...scan(root, { optional: true }), skill], false);
   replaceDir(join(root, name), (stage) =>
     writeFileSync(join(stage, 'SKILL.md'), render(skill)),
   );
   return { id: skill.id, warnings };
 }
 
-export function add(root, source, options, previous) {
+export function add(
+  root,
+  source,
+  options,
+  previous,
+  current = scan(root, { optional: true }),
+) {
   let dir = resolve(source);
   if (basename(dir) === 'SKILL.md') dir = dirname(dir);
   const path = safePath(dir, 'SKILL.md');
@@ -95,7 +117,7 @@ export function add(root, source, options, previous) {
   const meta = { source: dir, ...options };
   delete meta.snapshot;
   const item = parse(text, meta);
-  const items = scan(root).filter((x) => x.dir !== previous?.dir);
+  const items = current.filter((x) => x.dir !== previous?.dir);
   check(
     !items.some(
       (x) => x.meta.source === meta.source && x.meta.main === meta.main,
@@ -136,6 +158,7 @@ export function add(root, source, options, previous) {
     },
     !!previous,
   );
+  if (previous) current[current.indexOf(previous)] = { ...item, dir: dest };
   return { id: item.id, warnings };
 }
 
@@ -146,12 +169,7 @@ function snapshot(dir) {
   return hash(
     JSON.stringify([
       render(item),
-      files(dir, dir, true)
-        .filter((p) => p !== 'SKILL.md')
-        .map((p) => [
-          p.replaceAll('\\', '/'),
-          hash(readFileSync(join(dir, p))),
-        ]),
+      inventory(dir, { all: true, skip: 'SKILL.md' }),
     ]),
   );
 }
@@ -171,6 +189,6 @@ export function remove(root, id) {
   check(!users.length, 'Referenced by ' + users.map((x) => x.id).join(', '));
   const dest = safePath(root, '.removed/' + item.id + '-' + randomUUID());
   mkdirSync(dirname(dest), { recursive: true });
-  renameSync(item.dir, dest);
+  move(item.dir, dest);
   return dest;
 }

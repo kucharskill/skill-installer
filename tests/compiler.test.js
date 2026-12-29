@@ -56,7 +56,7 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
   );
   const row = text.match(/#related-skills>\), lines (\d+)/);
   assert.equal(text.split('\n')[Number(row[1]) - 1], '## Related skills');
-  run('compile', '--toc', '2');
+  assert.match(run('compile', '--toc', '2'), /0 changes/);
   assert.equal(readFileSync(file, 'utf8'), text);
   assert.equal(readFileSync(source, 'utf8'), before);
   appendFileSync(file, 'edited');

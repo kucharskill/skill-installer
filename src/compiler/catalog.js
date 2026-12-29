@@ -11,7 +11,15 @@ export function catalog(items) {
         priorities.indexOf(a.priority) - priorities.indexOf(b.priority) ||
         a.id.localeCompare(b.id, 'en'),
     );
-  const groups = new Map();
+  const groups = new Map(),
+    definitions = new Map();
+  for (const item of skills)
+    if (item.meta.type === 'category') {
+      const name = item.meta.name ?? item.name;
+      check(!definitions.has(name), 'Duplicate category: ' + name);
+      definitions.set(name, item);
+      groups.set(name, []);
+    }
   for (const item of skills) {
     item.output = item.visible
       ? item.id + '/SKILL.md'
@@ -23,11 +31,7 @@ export function catalog(items) {
   }
   const byId = new Map(skills.map((x) => [x.id, x]));
   for (const [name, members] of groups) {
-    const definitions = skills.filter(
-      (x) => x.meta.type === 'category' && (x.meta.name ?? x.name) === name,
-    );
-    check(definitions.length <= 1, 'Duplicate category: ' + name);
-    const defined = definitions[0];
+    const defined = definitions.get(name);
     if (defined) {
       defined.members = members;
       continue;
@@ -52,7 +56,7 @@ export function catalog(items) {
 }
 
 export function included(item, all) {
-  const members = (item.members ?? []).filter((s) => s.visible && s !== item);
+  const members = (item.members ?? []).filter((s) => s !== item);
   return [
     ...new Set([
       ...members.flatMap((s) => [s.id, ...s.children]),
@@ -71,7 +75,7 @@ export function nativeDescription(item, all) {
   return text === item.description ? text : text + '.';
 }
 
-export function links(item, byId, base) {
+export function links(item, byId, base, linked) {
   const seen = new Set([item.id]);
   let result = '';
   for (const [heading, entries] of [
@@ -83,12 +87,7 @@ export function links(item, byId, base) {
   ]) {
     const rows = [];
     for (const s of entries) {
-      if (
-        !s ||
-        seen.has(s.id) ||
-        (!s.visible && heading === 'Available skills')
-      )
-        continue;
+      if (!s || seen.has(s.id) || linked.has(s.output)) continue;
       seen.add(s.id);
       rows.push(
         '- [' +

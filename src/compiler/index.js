@@ -4,14 +4,13 @@ import {
   writeFileSync,
   mkdirSync,
   copyFileSync,
-  readdirSync,
 } from 'node:fs';
-import { join, dirname, relative, posix, resolve } from 'node:path';
+import { join, dirname, posix, resolve } from 'node:path';
 import { gitTarget } from '../download/location.js';
 import { stringify } from 'yaml';
 import { scan, validate } from '../library.js';
 import { check } from '../metadata.js';
-import { files, inside, replaceDir, hash, safePath } from '../files.js';
+import { files, safePath } from '../files.js';
 import { catalog, links, nativeDescription } from './catalog.js';
 import { contents, href, rewrite, slash } from './markdown.js';
 
@@ -23,9 +22,19 @@ function origin(item, p) {
   return slash(resolve(source || item.dir, path || '.', p));
 }
 
-export function build(root, stage, { base, limit = 200 } = {}) {
+function commitKey({ meta }, key) {
+  const repo = meta.source && gitTarget(meta.source)?.repo;
+  if (repo && meta.hash)
+    return repo + '@' + meta.hash + key.slice(meta.source.length);
+}
+
+export function build(
+  root,
+  stage,
+  { base, limit = 200, items = scan(root) } = {},
+) {
   check(Number.isSafeInteger(limit) && limit >= 0, 'Invalid TOC threshold');
-  const items = scan(root);
+
   check(items.length || (base && existsSync(root)), 'No skills in ' + root);
   const warnings = validate(items, false);
   const all = catalog(items);
@@ -37,9 +46,13 @@ export function build(root, stage, { base, limit = 200 } = {}) {
   }
   check(all.size || base, 'No enabled skills');
   const paths = new Map(),
+    aliases = new Map(),
+    skillNames = new Map(),
     outputs = new Set(),
     entries = [];
   for (const item of all.values()) {
+    if (item.name)
+      skillNames.set(item.name, skillNames.has(item.name) ? null : item);
     const list = item.dir ? files(item.dir) : ['SKILL.md'];
     for (const p of list) {
       const main = p === 'SKILL.md';
@@ -52,11 +65,22 @@ export function build(root, stage, { base, limit = 200 } = {}) {
       check(!outputs.has(out.toLowerCase()), 'Output collision: ' + out);
       outputs.add(out.toLowerCase());
       if (item.dir) {
-        paths.set(origin(item, slash(p)), out);
+        function register(part, dest) {
+          const key = origin(item, part);
+          paths.set(key, dest);
+          paths.set(slash(resolve(item.dir, part)), dest);
+          const alias = commitKey(item, key);
+          if (alias)
+            aliases.set(
+              alias,
+              aliases.has(alias) && aliases.get(alias) !== dest ? null : dest,
+            );
+        }
+        register(slash(p), out);
         let folder = posix.dirname(slash(p)),
           target = posix.dirname(out);
         while (true) {
-          paths.set(origin(item, folder), target);
+          register(folder, target);
           if (folder === '.') break;
           folder = posix.dirname(folder);
           target = posix.dirname(target);
@@ -98,7 +122,22 @@ export function build(root, stage, { base, limit = 200 } = {}) {
         )?.[0] ?? '';
       original = original.slice(prefix.length);
     }
+    const existing = new Set();
+    function localLink(target, suffix = '') {
+      return href(out, target, base).replace(/>$/, () => suffix + '>');
+    }
     let body = rewrite(original, (url) => {
+      const skill = /^skill:\/\/skillhub\/([^/]+)\/SKILL\.md(#.*)?$/.exec(url);
+      if (skill) {
+        const linked = skillNames.get(skill[1]);
+        if (linked) {
+          existing.add(linked.output);
+          return localLink(linked.output, skill[2]);
+        }
+        warnings.push(out + ': external skill ' + skill[1]);
+        return;
+      }
+      if (url.startsWith('skill:')) return;
       const [, raw, suffix] = /^([^?#]*)(.*)$/.exec(url);
       let path;
       try {
@@ -110,17 +149,21 @@ export function build(root, stage, { base, limit = 200 } = {}) {
         item,
         posix.join(posix.dirname(slash(p)), slash(path)),
       );
-      const target = paths.get(key.replace(/\/$/, '')) ?? paths.get(key);
-      if (target)
-        return href(out, target, base).replace(/>$/, () => suffix + '>');
-      warnings.push(out + ': unresolved ' + url);
+      const target =
+        paths.get(key.replace(/\/$/, '')) ??
+        paths.get(key) ??
+        aliases.get(commitKey(item, key)) ??
+        (item.dir && paths.get(slash(resolve(item.dir, dirname(p), path))));
+      if (target) return localLink(target, suffix);
+
       const { source } = item.meta;
       const repo = source && gitTarget(source)?.repo;
       const revision =
         item.meta.hash?.replace(/^sha(?:1|256):/, '') ?? item.meta.revision;
       if (repo && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(revision)) {
         const part = key.slice(source.length + 1);
-        if (!part.startsWith('..'))
+        if (!part.startsWith('..')) {
+          warnings.push(out + ': external GitHub link ' + url);
           return (
             '<' +
             repo +
@@ -131,53 +174,13 @@ export function build(root, stage, { base, limit = 200 } = {}) {
             suffix +
             '>'
           );
+        }
       }
+      warnings.push(out + ': unresolved ' + url);
       return null;
     });
-    if (main) body += links(item, all, base);
+    if (main) body += links(item, all, base, existing);
     writeFileSync(dest, contents(body, prefix, out, base, limit));
   }
   return { all, warnings };
-}
-
-const marker = '.skill-installer.json';
-function digest(dir) {
-  return hash(
-    JSON.stringify(
-      files(dir, dir, true)
-        .filter((p) => p !== marker)
-        .map((p) => [p, hash(readFileSync(join(dir, p)))]),
-    ),
-  );
-}
-export function compile(root, dest, opts) {
-  check(
-    !inside(root, dest) && !inside(dest, root),
-    'Output and library must be separate',
-  );
-  safePath(dest, '.');
-  if (existsSync(dest) && readdirSync(dest).length) {
-    const manifest = safePath(dest, marker);
-    check(
-      existsSync(manifest) &&
-        JSON.parse(readFileSync(manifest, 'utf8')).digest === digest(dest),
-      'Unmanaged or edited output: ' + dest,
-    );
-  }
-  let result;
-  replaceDir(
-    dest,
-    (stage) => {
-      result = build(root, stage, opts);
-      writeFileSync(
-        join(stage, marker),
-        JSON.stringify({ digest: digest(stage) }),
-      );
-    },
-    true,
-  );
-  return {
-    id: result.all.size + ' entries compiled to ' + dest,
-    warnings: result.warnings,
-  };
 }

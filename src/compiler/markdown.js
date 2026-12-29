@@ -22,7 +22,12 @@ export function href(file, to, base) {
 export function rewrite(text, lookup) {
   const edits = [];
   visit(parser.parse(text), ['link', 'image', 'definition'], (node) => {
-    if (!node.url || /^(?:[a-z][\w+.-]*:|#|\/)/i.test(node.url)) return;
+    if (
+      !node.url ||
+      (!node.url.startsWith('skill://skillhub/') &&
+        /^(?:[a-z][\w+.-]*:|#|\/)/i.test(node.url))
+    )
+      return;
     const url = lookup(node.url);
     if (url === undefined) return;
     const { start, end } = node.position;

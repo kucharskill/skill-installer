@@ -97,7 +97,7 @@ cli
           const d = await load(item.meta.source, item.meta);
           if (d.options.hash === item.meta.hash)
             console.log(item.id + ' unchanged');
-          else report(add(root(), d.path, d.options, item));
+          else report(add(root(), d.path, d.options, item, items));
         } catch (error) {
           console.error(item.id + ': ' + error.message);
           process.exitCode = 1;
@@ -109,21 +109,24 @@ cli
   .command('list')
   .description('List skill IDs and folders')
   .action(() => {
-    for (const x of scan(root()))
+    const errors = [];
+    for (const x of scan(root(), { errors }))
       console.log(
         x.id,
         x.enabled ? (x.visible ? 'visible' : 'hidden') : 'disabled',
         x.dir,
       );
+    if (errors.length) throw Error(errors.join('\n'));
   });
 cli
   .command('validate')
   .description('Check metadata and dependencies')
   .action(() => {
-    const items = scan(root());
+    const errors = [];
+    const items = scan(root(), { errors });
     report({
       id: items.length + ' skills validated',
-      warnings: validate(items),
+      warnings: validate(items, true, errors),
     });
   });
 cli
@@ -131,7 +134,7 @@ cli
   .description('Move an unreferenced skill to .removed')
   .action((id) => console.log(remove(root(), id)));
 
-import { compile } from './compiler/index.js';
+import { compile } from './installer/index.js';
 cli
   .command('compile')
   .description('Build a portable skill library')
