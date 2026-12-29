@@ -1,10 +1,4 @@
-import {
-  existsSync,
-  readFileSync,
-  writeFileSync,
-  mkdirSync,
-  copyFileSync,
-} from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { join, dirname, posix, resolve } from 'node:path';
 import { gitTarget } from '../download/location.js';
 import { stringify } from 'yaml';
@@ -34,14 +28,7 @@ function commitKey({ meta }, key) {
     return repo + '@' + meta.hash + key.slice(meta.source.length);
 }
 
-export function build(
-  root,
-  stage,
-  { base, limit = 200, items = scan(root) } = {},
-) {
-  check(Number.isSafeInteger(limit) && limit >= 0, 'Invalid TOC threshold');
-
-  check(items.length || (base && existsSync(root)), 'No skills in ' + root);
+export function build(root, stage, { base, items = scan(root) } = {}) {
   const warnings = validate(items, false);
   const all = catalog(items);
   const discoverable = new Set(
@@ -61,7 +48,7 @@ export function build(
         'Generated category without a custom description: ' + item.id,
       );
   }
-  check(all.size || base, 'No enabled skills');
+
   const paths = new Map(),
     aliases = new Map(),
     skillNames = new Map(),
@@ -130,8 +117,7 @@ export function build(
         metadata: { ...metadata, 'skillhub-origin': 'skill-installer' },
       });
       prefix = '---\n' + stringify(header, { lineWidth: 0 }) + '---\n';
-      if (base)
-        prefix += 'Skill folder: ' + slash(join(base, dirname(out))) + '\n\n';
+      prefix += 'Skill folder: ' + slash(join(base, dirname(out))) + '\n\n';
     }
     let original = main ? item.body : readFileSync(src, 'utf8');
     if (!main) {
@@ -149,7 +135,7 @@ export function build(
           target,
           id: fragment(suffix.slice(suffix.indexOf('#') + 1)),
         });
-      return href(out, target, base).replace(/>$/, () => suffix + '>');
+      return href(target, base).replace(/>$/, () => suffix + '>');
     }
     const sourceDoc = documentIndex(original);
     let body = rewrite(sourceDoc, (url) => {
@@ -216,7 +202,7 @@ export function build(
         prefix,
         out,
         base,
-        limit,
+        200,
         (msg) => warnings.push(msg),
         authorLines,
       ),

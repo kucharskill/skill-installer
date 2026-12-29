@@ -145,24 +145,11 @@ cli
   .description('Move an unreferenced skill to .removed')
   .action((id) => console.log(remove(root(), id)));
 
-import { compile } from './installer/index.js';
 cli
   .command('compile')
   .description('Build confirmed targets or the temporary output')
-  .option(
-    '--out <dir>',
-    'export portable skills to an explicit directory instead',
-  )
-  .option('--toc <lines>', 'add contents above this line count', Number, 200)
-  .action((opts) => {
-    if (opts.out !== undefined)
-      report(compile(root(), opts.out, { limit: opts.toc }));
-    else
-      for (const result of refresh(root(), {
-        automatic: true,
-        limit: opts.toc,
-      }))
-        report(result);
+  .action(() => {
+    for (const result of refresh(root(), { automatic: true })) report(result);
   });
 import { install, refresh } from './installer/index.js';
 cli

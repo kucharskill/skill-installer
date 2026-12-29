@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { contents } from '../src/compiler/markdown.js';
 import { documentIndex } from '../src/compiler/document.js';
 
-const toc = (text, limit = 1) => contents(text, '', 'notes.md', null, limit);
+const toc = (text, limit = 1) =>
+  contents(text, '', 'notes.md', 'C:/agent', limit);
 const sections = Array.from(
   { length: 10 },
   (_, i) => '## Section ' + i + '\nText\n',
@@ -21,7 +22,7 @@ test('TOC requires enough original lines and three headings on a single level', 
       short + '## Related skills\n',
       '',
       'notes.md',
-      null,
+      'C:/agent',
       200,
       null,
       253,
@@ -100,7 +101,7 @@ test('deeper navigation is detected independently, invalid links remain visible'
     '[missing](#oops)\n\n' + sections,
     '',
     'notes.md',
-    null,
+    'C:/agent',
     1,
     (msg) => errors.push(msg),
   );

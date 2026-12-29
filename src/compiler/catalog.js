@@ -93,7 +93,7 @@ export function links(item, byId, base, linked) {
         '- [' +
           label(s.meta.title || s.id) +
           '](' +
-          href(item.output, s.output, base) +
+          href(s.output, base) +
           ') (' +
           (s.priority || 'medium') +
           ') ' +

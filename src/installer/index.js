@@ -65,14 +65,11 @@ export function apply(plan, { readCurrent = read, write = save } = {}) {
     throw error;
   }
 }
-export function refresh(
-  root,
-  { dryRun = false, automatic = false, limit } = {},
-) {
+export function refresh(root, { dryRun = false, automatic = false } = {}) {
   const { targets } = readConfig(root, read);
   if (!targets.length) {
     const target = temporaryOutput(root, dryRun);
-    return [publish(root, target, { temporary: true, dryRun, limit })];
+    return [publish(root, target, { temporary: true, dryRun })];
   }
   const errors = [];
   const items = scan(root);
@@ -84,7 +81,6 @@ export function refresh(
         items,
         automatic,
         configured: true,
-        limit,
       });
     } catch (error) {
       errors.push(target + ': ' + error.message);
@@ -94,26 +90,13 @@ export function refresh(
   return results;
 }
 const json = (value) => Buffer.from(JSON.stringify(value, null, 2) + '\n');
-export function compile(root, target, { limit } = {}) {
-  return publish(root, target, { portable: true, limit });
-}
 export function install(root, target, options = {}, io) {
-  return publish(root, target, { ...options, portable: false }, io);
+  return publish(root, target, options, io);
 }
 function publish(
   root,
   target,
-  {
-    agent,
-    dryRun,
-    register,
-    limit = 200,
-    portable,
-    temporary,
-    items,
-    automatic,
-    configured,
-  } = {},
+  { agent, dryRun, register, temporary, items, automatic, configured } = {},
   io = {},
 ) {
   const readTarget = io.readCurrent ?? read;
@@ -137,8 +120,7 @@ function publish(
       root,
       temporary ? join(stage, 'skills') : stage,
       {
-        base: portable ? undefined : skills,
-        limit,
+        base: skills,
         items,
       },
     );
@@ -157,18 +139,14 @@ function publish(
         'Missing temporary output manifest. Preserve any edits and move this folder aside before rebuilding: ' +
           base,
       );
-    const owner = portable
-      ? { portable: true }
-      : temporary
-        ? { temporary: true, library: root }
-        : { library: root };
+    const owner = temporary
+      ? { temporary: true, library: root }
+      : { library: root };
     const previous = old ? JSON.parse(old) : { ...owner, files: {} };
     check(
-      portable
-        ? previous.portable === true
-        : Boolean(previous.temporary) === Boolean(temporary) &&
-            typeof previous.library === 'string' &&
-            pathKey(previous.library) === pathKey(root),
+      Boolean(previous.temporary) === Boolean(temporary) &&
+        typeof previous.library === 'string' &&
+        pathKey(previous.library) === pathKey(root),
       'Target belongs to another library or mode',
     );
     if (automatic && (!old || (agent && !previous.agent)))
@@ -180,15 +158,8 @@ function publish(
         warnings: [],
       };
     const known = { ...previous.files, ...previous.pending };
-    if (portable && existsSync(base)) {
-      for (const name of files(base, base, true))
-        check(
-          name === marker || Object.hasOwn(known, name.replaceAll('\\', '/')),
-          'Unmanaged or edited output: ' + name,
-        );
-    }
     check(
-      !(portable || temporary) || !previous.agent,
+      !temporary || !previous.agent,
       'Only a distribution target can specify an agent',
     );
     if (configured && previous.agent && !agent)
@@ -246,9 +217,7 @@ function publish(
         check(
           previous.files[name] === digest ||
             previous.pending?.[name] === digest,
-          (portable
-            ? 'Unmanaged or edited output: '
-            : 'Unmanaged or edited file: ') +
+          'Unmanaged or edited file: ' +
             path +
             '. Preserve local edits and move the conflicting file aside before retrying',
         );
@@ -287,18 +256,6 @@ function publish(
       plan.push(entry);
     }
     if (!dryRun) apply(operations, io);
-    if (portable)
-      return {
-        warnings,
-        id:
-          all.size +
-          ' entries compiled to ' +
-          base +
-          ' (' +
-          plan.length +
-          ' changes)',
-      };
-
     return {
       warnings,
       temporary,

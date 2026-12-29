@@ -44,12 +44,12 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
   const head = '---\nname: text\n---\n';
   writeFileSync(
     join(refs, 'notes.md'),
-    head + '# Title\n\n## Read\n## Write\n## Check\n',
+    head + 'Body\n'.repeat(201) + '# Title\n\n## Read\n## Write\n## Check\n',
   );
-  run('compile', '--out', 'dist', '--toc', '1');
+  const output = run('compile').match(/Temporary output: (.+)/)[1];
   assert.ok(
     readFileSync(
-      join(dir, 'dist', 'demo-by-local', 'references', 'notes.md'),
+      join(output, 'skills', 'demo-by-local', 'references', 'notes.md'),
       'utf8',
     ).startsWith(head + '## Generated table of contents'),
   );
@@ -167,8 +167,8 @@ test('configured paths never create missing agent files or fall back to temp', (
   assert.match(run('compile'), /Pending target/);
   assert.throws(() => run('sync', '--dry-run'), /Missing agent file/);
   assert.ok(!existsSync(agent) && !existsSync(temp) && !existsSync(target));
-  run('compile', '--out', 'export');
-  assert.ok(!existsSync(join(dir, 'export', 'AGENTS.md')));
+  for (const flag of ['--out', '--toc'])
+    assert.throws(() => run('compile', flag, 'export'), /unknown option/);
 });
 
 test('temporary output does not retain disabled skills or fail on an empty library', (t) => {

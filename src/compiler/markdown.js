@@ -13,10 +13,8 @@ export const label = (s) =>
   String(s)
     .replace(/\s+/g, ' ')
     .replace(/[[\]\\]/g, '\\$&');
-export function href(file, to, base) {
-  const path = base
-    ? posix.join(slash(base), to)
-    : posix.relative(posix.dirname(file), to);
+export function href(to, base) {
+  const path = posix.join(slash(base), to);
   return '<' + path.replaceAll('>', '%3E').replaceAll('#', '%23') + '>';
 }
 
@@ -69,7 +67,7 @@ export function rewrite(input, lookup) {
 }
 
 function selection(doc, file, base, limit, warn, authorLines) {
-  const local = href(file, file, base).slice(1, -1);
+  const local = href(file, base).slice(1, -1);
   const groups = doc.groups.map((urls) => {
     const ids = new Set();
     for (const url of urls) {

@@ -1,6 +1,6 @@
 # Skill Installer
 
-Build a portable collection of agent skills from local folders, repositories and packages. Keep one copy of a shared skill and link to it from multiple categories.
+Build a local collection of agent skills from local folders, repositories and packages. Keep one copy of a shared skill and link to it from multiple categories.
 
 ## Try a local build
 
@@ -9,10 +9,10 @@ This is a private preview. Use Node.js 22.12 or later and the project's existing
 ```sh
 node src/cli.js --home .tmp/demo create guide --category web --description "Review a web application."
 node src/cli.js --home .tmp/demo validate
-node src/cli.js --home .tmp/demo compile --out .tmp/demo/dist
+node src/cli.js --home .tmp/demo compile
 ```
 
-Open `.tmp/demo/dist/web-by-skillhub/SKILL.md`. It links to `guide-by-local/SKILL.md`. The warning about a generated category means you can supply your own introduction with `create web --type category`. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
+Open `skills/web-by-skillhub/SKILL.md` under the temporary directory printed by `compile`. It links to `guide-by-local/SKILL.md`. The warning about a generated category means you can supply your own introduction with `create web --type category`. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
 
 ## Choose the home directory
 
@@ -28,9 +28,9 @@ For example, `--home E:/SkillData` selects `E:/SkillData/skills/` and `E:/SkillD
 
 Run `compile` to rebuild confirmed targets or `sync --dry-run` to preview the plan. The same destination rules apply after `add`, `update` and `remove` unless you pass `--no-publish`.
 
-- With no configured targets, the CLI prints a stable directory under the system temporary folder. It contains `skills/` and an `AGENTS.md` containing only the generated section. On Windows the default home uses `%TEMP%/skill-installer/default/`. Other homes use a short hash of the home path. On Unix the parent directory includes the user ID. Temporary output can be cleared by the operating system.
+- With no configured targets, the CLI prints a stable directory under the system temporary folder. It contains `skills/` and an `AGENTS.md` containing only the generated section. On Windows the default home uses `%TEMP%/skill-installer/default/` under the temporary directory seen by Node. Launchers can override `TEMP`, so use the printed path. Other homes use a short hash of the home path. On Unix the parent directory includes the user ID. Temporary output can be cleared by the operating system.
 - With targets, the CLI uses only the configured paths. An optional agent file must already exist. The CLI inserts or replaces its own section and preserves surrounding text. A missing file or pending target never redirects output to the temporary directory.
-- Use `compile --out <dir>` for a separate portable export with relative links and no agent file. This bypasses configured targets.
+- Generated skills use absolute paths. If you move a target, rebuild the skills for the new location.
 
 ## Import and update
 
@@ -70,7 +70,7 @@ Set `skillhub-visible: "false"` on XState if you want to reach it through the gu
 - Pass comma-separated category names to `--category` and full skill IDs to `--children` or `--related`. Use `--priority mandatory`, `high`, `medium` or `low`.
 - Use `--visible false` for a shared skill that should be reached through links. It compiles to `_assets/<id>/index.md`. Use `--enabled false` to omit a skill.
 - Use `validate` to check the library. Missing children fail validation but allow a partial build with warnings while you add the remaining skills. Resolve cycles and duplicate IDs before building.
-- Portable builds use relative links. The compiler considers a contents list when the author’s text exceeds 200 lines and at least three headings share a level. Change the line threshold with `compile --toc 300`. The compiler keeps the author's navigation. It adds a separate outline with a reading hint and a divider when no single list, table or paragraph covers at least 70% of the headings on the first qualifying level. A section counts if that block links to it or to at least 70% of its direct subsections. Repeated links count once. Sections longer than the same threshold expand recursively. Each long section with at least two subsections needs 70% coverage of its own direct children, even when the main navigation is complete. Generated ranges use the final file’s line numbers, starting at 1. Each section includes its subsections and ends before the next heading at the same or a higher level.
+- The compiler considers a contents list when the author’s text exceeds 200 lines and at least three headings share a level. The compiler keeps the author's navigation. It adds a separate outline with a reading hint and a divider when no single list, table or paragraph covers at least 70% of the headings on the first qualifying level. A section counts if that block links to it or to at least 70% of its direct subsections. Repeated links count once. Sections longer than the same threshold expand recursively. Each long section with at least two subsections needs 70% coverage of its own direct children, even when the main navigation is complete. Generated ranges use the final file’s line numbers, starting at 1. Each section includes its subsections and ends before the next heading at the same or a higher level.
 - Use `remove <id>` to move an unreferenced skill into the library's hidden `.removed` folder.
 
 ## Preview an agent directory

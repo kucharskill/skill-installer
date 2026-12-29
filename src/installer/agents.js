@@ -21,7 +21,7 @@ export function section(all, base) {
         '- [' +
           item.id +
           '](' +
-          href('', item.output, base) +
+          href(item.output, base) +
           ') ' +
           label(item.description),
       );
