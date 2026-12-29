@@ -13,6 +13,12 @@ export function fixture(t) {
   function run(...args) {
     const r = spawnSync(process.execPath, [bin, ...args], {
       cwd: dir,
+      env: {
+        ...process.env,
+        SKILL_INSTALLER_HOME: dir,
+        HOME: dir,
+        USERPROFILE: dir,
+      },
       encoding: 'utf8',
     });
     if (r.error) throw r.error;

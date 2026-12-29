@@ -9,10 +9,27 @@ const cli = new Command()
   .showHelpAfterError('Run with --help for usage.')
   .exitOverride();
 
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { isAbsolute, resolve, parse } from 'node:path';
 import { scan, create, add, remove, validate } from './library.js';
-cli.option('--library <dir>', 'source library', 'skills');
-const root = () => resolve(cli.opts().library);
+cli.option(
+  '--library <dir>',
+  'override the source library (default: SKILL_INSTALLER_HOME/skills or ~/.skill-installer/skills)',
+);
+function root() {
+  const { library } = cli.opts();
+  if (library !== undefined) return resolve(library);
+  const home = process.env.SKILL_INSTALLER_HOME?.trim();
+  if (!home) return resolve(homedir(), '.skill-installer', 'skills');
+  if (
+    !isAbsolute(home) ||
+    (process.platform === 'win32' && parse(home).root.length === 1)
+  )
+    throw Error(
+      'Set SKILL_INSTALLER_HOME to an absolute directory or use --library.',
+    );
+  return resolve(home, 'skills');
+}
 cli
   .option('--no-publish', 'skip explicitly registered targets')
   .hook('postAction', (_, cmd) => {

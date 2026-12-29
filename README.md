@@ -16,7 +16,9 @@ Open `.tmp/demo/dist/web-by-skillhub/SKILL.md`. It links to `guide-by-local/SKIL
 
 ## Import and update
 
-The default library is `skills` in the current directory. Use the same `--library` on each command. A library stores a folder per skill. Edit the source library and treat compiled files as generated output.
+The default library is `~/.skill-installer/skills` across projects. Set `SKILL_INSTALLER_HOME` to an absolute base directory to relocate it. For example, `SKILL_INSTALLER_HOME=E:\SkillData` selects `E:\SkillData\skills`. An empty value uses the default. The `--library` option takes precedence and points directly to a library. To keep using a previous project library, pass `--library ./skills` from that project. Existing libraries stay in place. The default compile output remains `./dist` in the working directory.
+
+A library stores a folder per skill. Edit the source library and treat compiled files as generated output.
 
 ```sh
 node src/cli.js --library .tmp/demo/skills add https://github.com/statelyai/skills/tree/main/skills/xstate-v5 --category web

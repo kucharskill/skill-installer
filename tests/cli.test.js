@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmdirSync } from 'node:fs';
+import { fixture } from './fixture.js';
+import { existsSync, mkdirSync, mkdtempSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -44,4 +45,42 @@ test('usage errors go to stderr with exit code 2', (t) => {
     assert.equal(stdout, '');
     assert.ok(stderr.includes(arg) || stderr.includes('too many arguments'));
   }
+});
+
+test('library precedence and user defaults are independent of the working directory', (t) => {
+  const { dir } = fixture(t);
+  const profile = join(dir, 'test profile'),
+    other = join(dir, 'other'),
+    home = join(dir, 'data');
+  mkdirSync(profile);
+  mkdirSync(other);
+  const env = { ...process.env, HOME: profile, USERPROFILE: profile };
+  for (const k of Object.keys(env))
+    if (k.toUpperCase() === 'SKILL_INSTALLER_HOME') delete env[k];
+  function invoke(cwd, ...args) {
+    const r = spawnSync(process.execPath, [bin, ...args], {
+      cwd,
+      env,
+      encoding: 'utf8',
+    });
+    if (r.status !== 0) throw Error(r.stderr);
+    return r.stdout;
+  }
+  invoke(dir, 'create', 'default-skill');
+  assert.ok(
+    existsSync(
+      join(profile, '.skill-installer', 'skills', 'default-skill', 'SKILL.md'),
+    ),
+  );
+  env.SKILL_INSTALLER_HOME = '';
+  assert.match(invoke(other, 'list'), /default-skill-by-local/);
+  env.SKILL_INSTALLER_HOME = home;
+  invoke(other, 'create', 'custom');
+  assert.ok(existsSync(join(home, 'skills', 'custom', 'SKILL.md')));
+  assert.match(invoke(dir, 'list'), /custom-by-local/);
+  env.SKILL_INSTALLER_HOME = 'relative';
+  assert.throws(() => invoke(dir, 'list'), /absolute directory/);
+  invoke(dir, '--library', 'standalone', 'create', 'direct');
+  assert.ok(existsSync(join(dir, 'standalone', 'direct', 'SKILL.md')));
+  assert.ok(!existsSync(join(other, 'skills')));
 });
