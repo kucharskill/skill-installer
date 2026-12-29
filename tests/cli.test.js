@@ -54,7 +54,14 @@ test('library precedence and user defaults are independent of the working direct
     home = join(dir, 'data');
   mkdirSync(profile);
   mkdirSync(other);
-  const env = { ...process.env, HOME: profile, USERPROFILE: profile };
+  const env = {
+    ...process.env,
+    TMP: dir,
+    TEMP: dir,
+    TMPDIR: dir,
+    HOME: profile,
+    USERPROFILE: profile,
+  };
   for (const k of Object.keys(env))
     if (k.toUpperCase() === 'SKILL_INSTALLER_HOME') delete env[k];
   function invoke(cwd, ...args) {

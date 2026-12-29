@@ -1,9 +1,9 @@
+import { startWork, finishWork } from '../work.js';
 import {
   readdirSync,
   readFileSync,
   writeFileSync,
   mkdirSync,
-  mkdtempSync,
   rmSync,
   lstatSync,
 } from 'node:fs';
@@ -160,9 +160,7 @@ function publish(
     !inside(root, base) && !inside(base, root),
     'Target and library must be separate',
   );
-  const temp = safePath(dirname(root), '.tmp');
-  mkdirSync(temp, { recursive: true });
-  const stage = mkdtempSync(join(temp, 'skill-preview-'));
+  const stage = startWork(root, 'build');
   try {
     const skills = temporary ? join(base, 'skills') : base;
     const { all, warnings } = build(root, stage, { base: skills, items });
@@ -223,6 +221,6 @@ function publish(
       ].join('\n'),
     };
   } finally {
-    rmSync(stage, { recursive: true, force: true });
+    finishWork(stage);
   }
 }

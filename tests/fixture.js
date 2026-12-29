@@ -8,6 +8,14 @@ export function fixture(t) {
   mkdirSync(base, { recursive: true });
   const dir = mkdtempSync(join(base, 'test ł '));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const key of ['TEMP', 'TMP', 'TMPDIR']) {
+    const previous = process.env[key];
+    process.env[key] = dir;
+    t.after(() => {
+      if (previous === undefined) delete process.env[key];
+      else process.env[key] = previous;
+    });
+  }
   const root = join(dir, 'skills');
   const bin = fileURLToPath(new URL('../src/cli.js', import.meta.url));
   function run(...args) {

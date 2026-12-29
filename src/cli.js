@@ -9,6 +9,7 @@ const cli = new Command()
   .showHelpAfterError('Run with --help for usage.')
   .exitOverride();
 
+import { cleanOrphans } from './work.js';
 import { libraryRoot } from './home.js';
 import { scan, create, add, remove, validate } from './library.js';
 cli.option(
@@ -18,6 +19,7 @@ cli.option(
 const root = () => libraryRoot(cli.opts().home);
 cli
   .option('--no-publish', 'skip automatic publication')
+  .hook('preAction', () => cleanOrphans(root()))
   .hook('postAction', (_, cmd) => {
     if (
       cli.opts().publish &&

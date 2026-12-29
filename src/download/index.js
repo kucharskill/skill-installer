@@ -1,7 +1,6 @@
+import { startWork, finishWork } from '../work.js';
 import {
-  mkdirSync,
   mkdtempSync,
-  rmSync,
   readdirSync,
   existsSync,
   readFileSync,
@@ -115,9 +114,7 @@ async function download(source, dir) {
 }
 
 export async function withSources(root, fn) {
-  const temp = safePath(dirname(root), '.tmp');
-  mkdirSync(temp, { recursive: true });
-  const work = mkdtempSync(join(temp, 'skill-download-'));
+  const work = startWork(root, 'download');
   const cache = new Map();
   try {
     return await fn(async (input, opts) => {
@@ -151,6 +148,6 @@ export async function withSources(root, fn) {
       };
     });
   } finally {
-    rmSync(work, { recursive: true, force: true, maxRetries: 3 });
+    finishWork(work);
   }
 }

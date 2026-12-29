@@ -1,3 +1,4 @@
+import { temporaryOutput } from '../src/home.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -90,7 +91,7 @@ test('HTTP ZIP shared across two paths, invalid paths refused', async (t) => {
     await assert.rejects(load(url, { path: '../escape' }), /outside/);
   });
   assert.equal(hits, 1);
-  assert.deepEqual(readdirSync(join(dir, '.tmp')), []);
+  assert.deepEqual(readdirSync(join(temporaryOutput(root, true), 'work')), []);
 });
 test('Git import and npm/Composer registry archives without package execution', async (t) => {
   const { root, dir, run } = fixture(t);

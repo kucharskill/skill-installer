@@ -134,7 +134,8 @@ test('unconfigured homes produce isolated temporary bundles with just the manage
   const preview = cmd('sync', '--dry-run');
   const output = pathOf(preview);
   assert.equal(basename(output), 'default');
-  assert.ok(!existsSync(output));
+  assert.deepEqual(readdirSync(output), ['work']);
+  assert.deepEqual(readdirSync(join(output, 'work')), []);
   assert.equal(pathOf(cmd('compile')), output);
   const agent = join(output, 'AGENTS.md'),
     skill = join(output, 'skills', 'guide-by-local', 'SKILL.md');
@@ -182,7 +183,12 @@ test('configured paths never create missing agent files or fall back to temp', (
   assert.throws(() => run('compile'), /Missing agent file/);
   assert.throws(() => run('update'), /Missing agent file/);
   assert.throws(() => run('sync', '--dry-run'), /Missing agent file/);
-  assert.ok(!existsSync(agent) && !existsSync(temp) && !existsSync(target));
+  assert.ok(
+    !existsSync(agent) &&
+      !existsSync(join(temp, 'skills')) &&
+      !existsSync(join(temp, 'AGENTS.md')) &&
+      !existsSync(target),
+  );
   for (const flag of ['--out', '--toc'])
     assert.throws(() => run('compile', flag, 'export'), /unknown option/);
 });
@@ -204,7 +210,7 @@ test('sync replaces and removes only tagged skill directories, including hidden 
   run('create', 'guide', '--category', 'web');
   run('create', 'hidden', '--visible', 'false');
   const bundle = run('compile').match(/Temporary output: (.+)/)[1];
-  assert.deepEqual(readdirSync(bundle).sort(), ['AGENTS.md', 'skills']);
+  assert.deepEqual(readdirSync(bundle).sort(), ['AGENTS.md', 'skills', 'work']);
   const skills = join(bundle, 'skills'),
     guide = join(skills, 'guide-by-local'),
     assets = join(skills, '_assets');
