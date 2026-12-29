@@ -1,0 +1,66 @@
+# Skill Installer
+
+Build a portable collection of agent skills from local folders, repositories and packages. Keep one copy of a shared skill and link to it from multiple categories.
+
+## Try a local build
+
+This is a private preview. Use Node.js 22.12 or later and the project's existing dependencies. Run these commands from the project directory with a fresh `.tmp/demo` folder.
+
+```sh
+node src/cli.js --library .tmp/demo/skills create guide --category web --description "Review a web application."
+node src/cli.js --library .tmp/demo/skills validate
+node src/cli.js --library .tmp/demo/skills compile --out .tmp/demo/dist
+```
+
+Open `.tmp/demo/dist/web-by-skillhub/SKILL.md`. It links to `guide-by-local/SKILL.md`. The warning about a generated category means you can supply your own introduction with `create web --type category`. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
+
+## Import and update
+
+The default library is `skills` in the current directory. Use the same `--library` on each command. A library stores a folder per skill. Edit the source library and treat compiled files as generated output.
+
+```sh
+node src/cli.js --library .tmp/demo/skills add https://github.com/statelyai/skills/tree/main/skills/xstate-v5 --category web
+node src/cli.js --library .tmp/demo/skills list
+node src/cli.js --library .tmp/demo/skills update xstate-v5
+```
+
+Git imports require Git on PATH. The example downloads the repository and copies the selected folder with its resources. Use a public repository URL with `--ref feature/example --main skills/demo/SKILL.md` for a branch containing a slash. A direct HTTP link to a raw `SKILL.md` downloads only that file.
+
+| Source | Example input for add |
+| --- | --- |
+| Local folder | `./my-skill --author team` |
+| Local archive | `./release.zip --main bundle/demo/SKILL.md --author team` |
+| Git over HTTPS | `https://example.org/team/project.git --main skills/demo/SKILL.md` |
+| npm | `npm:@team/package@latest --main skills/demo/SKILL.md` |
+| Composer | `composer:vendor/package --main skills/demo/SKILL.md` |
+
+Paths in ordinary archives include any top-level folder. For registry packages the installer strips a single enclosing folder. Provide `--author` when the source has no author. Use lowercase letters, digits and hyphens. The final ID, including `-by-` and the author, must fit in 64 characters.
+
+Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. The separate `skillhub-snapshot` protects local edits. An update fetches the source before comparing its identifier. It preserves your Skill Installer tags and refuses to replace locally edited content. Run `update` without an ID to check every import. Failures are reported per skill.
+
+## Organize and compile
+
+To change an existing skill, edit its library copy of `SKILL.md`. For example, after importing XState, add these fields under the existing `metadata` key in the guide. Keep the other fields intact.
+
+```yaml
+  skillhub-category: "web, 3d"
+  skillhub-children: xstate-v5-by-statelyai
+```
+
+Set `skillhub-visible: "false"` on XState if you want to reach it through the guide or category. Rebuild with `compile` or preview registered targets with `sync --dry-run`.
+
+- Pass comma-separated category names to `--category` and full skill IDs to `--children` or `--related`. Use `--priority mandatory`, `high`, `medium` or `low`.
+- Use `--visible false` for a shared skill that should be reached through links. It compiles to `_assets/<id>/index.md`. Use `--enabled false` to omit a skill.
+- Use `validate` to check the library. Missing children fail validation but allow a partial build with warnings while you add the remaining skills. Resolve cycles and duplicate IDs before building.
+- Portable builds use relative links. Above 200 lines, the compiler adds a contents list if no existing Markdown link targets a heading in that document. Change the threshold with `compile --toc 300`.
+- Use `remove <id>` to move an unreferenced skill into the library's hidden `.removed` folder.
+
+## Preview an agent directory
+
+```sh
+node src/cli.js --library .tmp/demo/skills install .tmp/demo/preview --dry-run
+```
+
+The preview shows the file plan and the proposed agent section. Add `--agent path/to/AGENTS.md` to check an existing Markdown file outside the library and target. Agent builds use absolute links. Review any imported instructions and scripts before enabling them.
+
+Omitting `--dry-run` writes to the selected target. Add `--register` to remember it for future `add`, `update` and `remove` commands. Keep the local target registry beside the library private. Use `--no-publish` to skip automatic writes for a command. After editing the library by hand, run `sync --dry-run` to preview all registered targets and `sync` to apply the plan. If a target conflicts with local edits, preserve those files before retrying sync.

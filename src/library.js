@@ -125,6 +125,10 @@ export function add(
     'Source already added',
   );
   const warnings = validate([...items, item], false);
+  if (item.doc.getIn(['metadata', 'source']) === 'skillhub')
+    warnings.push(
+      'Skill Hub copy may depend on its MCP server. Prefer the original skill folder.',
+    );
   const base = slug(item.meta.name ?? item.name);
   let dest = join(root, base);
   if (existsSync(dest))

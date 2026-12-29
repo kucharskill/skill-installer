@@ -38,7 +38,18 @@ export function build(
   check(items.length || (base && existsSync(root)), 'No skills in ' + root);
   const warnings = validate(items, false);
   const all = catalog(items);
+  const discoverable = new Set(
+    [...all.values()].flatMap((x) => [
+      ...x.children,
+      ...x.related,
+      ...(x.members ?? []).map((s) => s.id),
+    ]),
+  );
   for (const item of all.values()) {
+    if (!item.visible && !discoverable.has(item.id))
+      warnings.push(
+        'Hidden skill without a category, parent or related entry: ' + item.id,
+      );
     if (!item.dir)
       warnings.push(
         'Generated category without a custom description: ' + item.id,

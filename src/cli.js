@@ -21,7 +21,16 @@ cli
       ['add', 'remove', 'update'].includes(cmd.name())
     ) {
       try {
-        for (const result of refresh(root())) report(result);
+        const results = refresh(root());
+        if (cmd.name() === 'add')
+          console.log(
+            'Library ' +
+              root() +
+              ' (' +
+              results.length +
+              ' registered targets)',
+          );
+        for (const result of results) report(result);
       } catch (error) {
         throw new Error(
           'Library saved at ' +
