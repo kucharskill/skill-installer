@@ -25,7 +25,7 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
   const source = join(root, 'games', 'SKILL.md');
   appendFileSync(
     source,
-    '\n## Checks\n\n[example](../xstate/SKILL.md#intro "Title")\n\n`[raw](missing)`\n',
+    '\n## Setup\n\n## Usage\n\n## Checks\n\n[example](../xstate/SKILL.md#intro "Title")\n\n`[raw](missing)`\n',
   );
   const refs = join(root, 'xstate', 'references');
   mkdirSync(refs);

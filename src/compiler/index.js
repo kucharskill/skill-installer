@@ -12,6 +12,12 @@ import { scan, validate } from '../library.js';
 import { check } from '../metadata.js';
 import { files, safePath } from '../files.js';
 import { catalog, links, nativeDescription } from './catalog.js';
+import {
+  documentIndex,
+  lineCount,
+  fragment,
+  implicitAnchor,
+} from './document.js';
 import { contents, href, rewrite, slash } from './markdown.js';
 
 function origin(item, p) {
@@ -100,6 +106,8 @@ export function build(
       entries.push({ item, p, main, out });
     }
   }
+  const targets = new Map(),
+    references = [];
   for (const { item, p, main, out } of entries) {
     const dest = safePath(stage, out);
     mkdirSync(dirname(dest), { recursive: true });
@@ -135,9 +143,16 @@ export function build(
     }
     const existing = new Set();
     function localLink(target, suffix = '') {
+      if (target !== out && suffix.includes('#') && /\.md$/i.test(target))
+        references.push({
+          from: out,
+          target,
+          id: fragment(suffix.slice(suffix.indexOf('#') + 1)),
+        });
       return href(out, target, base).replace(/>$/, () => suffix + '>');
     }
-    let body = rewrite(original, (url) => {
+    const sourceDoc = documentIndex(original);
+    let body = rewrite(sourceDoc, (url) => {
       const skill = /^skill:\/\/skillhub\/([^/]+)\/SKILL\.md(#.*)?$/.exec(url);
       if (skill) {
         const linked = skillNames.get(skill[1]);
@@ -190,8 +205,30 @@ export function build(
       warnings.push(out + ': unresolved ' + url);
       return null;
     });
+    const authorLines = lineCount(body);
     if (main) body += links(item, all, base, existing);
-    writeFileSync(dest, contents(body, prefix, out, base, limit));
+    const doc = body === original ? sourceDoc : documentIndex(body);
+    targets.set(out, doc.anchors);
+    writeFileSync(
+      dest,
+      contents(
+        doc,
+        prefix,
+        out,
+        base,
+        limit,
+        (msg) => warnings.push(msg),
+        authorLines,
+      ),
+    );
   }
-  return { all, warnings };
+  for (const { from, target, id } of references)
+    if (
+      id &&
+      !implicitAnchor(id) &&
+      targets.has(target) &&
+      !targets.get(target).has(id)
+    )
+      warnings.push(from + ': unknown anchor ' + target + '#' + id);
+  return { all, warnings: [...new Set(warnings)] };
 }
