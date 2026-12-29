@@ -15,7 +15,7 @@ cli.option('--library <dir>', 'source library', 'skills');
 const root = () => resolve(cli.opts().library);
 function options(command) {
   return command
-    .requiredOption('--author <author>', 'author or product slug')
+    .option('--author <author>', 'author or product slug')
     .option('--title <text>')
     .option('--description <text>')
     .option('--category <list>')
@@ -31,10 +31,46 @@ function report({ id, warnings }) {
 }
 options(
   cli.command('create <name>').description('Create a starter SKILL.md'),
-).action((name, opts) => report(create(root(), name, opts)));
-options(cli.command('add <source>').description('Import a skill directory'))
+).action((name, opts) =>
+  report(create(root(), name, { author: 'local', ...opts })),
+);
+options(
+  cli
+    .command('add <source>')
+    .description(
+      'Import a folder, ZIP, tarball, URL, github:owner/repo, git:URL, npm:package or composer:vendor/package',
+    ),
+)
   .option('--name <name>')
-  .action((source, opts) => report(add(root(), source, opts)));
+  .option('--path <folder>', 'skill folder inside source')
+  .option('--ref <ref>', 'Git branch or tag')
+  .action((source, opts) =>
+    withSources(root(), async (load) => {
+      const d = await load(source, opts);
+      report(add(root(), d.path, d.options));
+    }),
+  );
+import { withSources } from './download/index.js';
+import { find } from './library.js';
+cli
+  .command('update [id]')
+  .description('Refresh one or all imported sources')
+  .action((id) =>
+    withSources(root(), async (load) => {
+      const items = scan(root());
+      for (const item of id ? [find(items, id)] : items) {
+        if (!item.meta.source) continue;
+        const d = await load(item.meta.source, item.meta);
+        if (
+          d.options.sha256 === item.meta.sha256 &&
+          d.options.revision === item.meta.revision &&
+          d.options.version === item.meta.version
+        )
+          console.log(item.id + ' unchanged');
+        else report(add(root(), d.path, d.options, item));
+      }
+    }),
+  );
 cli
   .command('list')
   .description('List skill IDs and folders')

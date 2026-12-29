@@ -18,9 +18,15 @@
   },
   "dependencies": {
     "commander": "^15.1.0",
-    "yaml": "^2.9.1"
+    "npm-package-arg": "^12.0.2",
+    "semver": "^7.8.6",
+    "ssri": "^12.0.0",
+    "tar": "^7.5.24",
+    "yaml": "^2.9.1",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "yazl": "^3.3.1"
   }
 }
