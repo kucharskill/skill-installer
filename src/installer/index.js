@@ -186,25 +186,23 @@ function publish(
       check(after !== false, 'Missing generated skill tag: ' + name);
       change(path, before, after, marker);
     }
-    if (temporary) {
-      const path = safePath(base, 'AGENTS.md');
-      const before = readTarget(path);
-      const after = Buffer.from(block + '\n');
-      check(
-        !before || merge(before.toString(), block) === after.toString(),
-        'Unmanaged temporary agent file: ' + path,
-      );
-      change(path, before, after);
-    } else if (agent) {
+    if (temporary) agent = safePath(base, 'AGENTS.md');
+    else if (agent) {
       agent = resolve(agent);
       safePath(dirname(agent), agent);
       check(
         !inside(root, agent) && !inside(base, agent) && /\.md$/i.test(agent),
         'Specify an existing Markdown file outside the library and target',
       );
+    }
+    if (agent) {
       const before = readTarget(agent);
-      check(before, 'Missing agent file: ' + agent);
-      change(agent, before, Buffer.from(merge(before.toString('utf8'), block)));
+      check(temporary || before, 'Missing agent file: ' + agent);
+      change(
+        agent,
+        before,
+        Buffer.from(merge(before?.toString('utf8') ?? '', block)),
+      );
     }
 
     if (register) {

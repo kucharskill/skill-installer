@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { basename, join } from 'node:path';
 import {
   existsSync,
+  statSync,
+  utimesSync,
   readdirSync,
   readFileSync,
   writeFileSync,
@@ -155,9 +157,17 @@ test('unconfigured homes produce isolated temporary bundles with just the manage
     readFileSync(join(other, 'AGENTS.md'), 'utf8').includes('guide-by-copy'),
   );
   assert.equal(readFileSync(agent, 'utf8'), block);
-  writeFileSync(agent, 'unmanaged');
-  assert.throws(() => cmd('compile'), /Unmanaged temporary/);
-  assert.equal(readFileSync(agent, 'utf8'), 'unmanaged');
+  writeFileSync(agent, 'Local');
+  cmd('compile');
+  assert.equal(readFileSync(agent, 'utf8'), 'Local\n' + block);
+  const wrapped = '\ufeffBefore\r\n' + block + 'After\r\n';
+  writeFileSync(agent, wrapped.replace('## Skill Installer', '## Changed'));
+  cmd('compile');
+  assert.equal(readFileSync(agent, 'utf8'), wrapped);
+  utimesSync(agent, 1000000000, 1000000000);
+  const modified = statSync(agent).mtimeMs;
+  assert.match(cmd('compile'), /0 changes/);
+  assert.equal(statSync(agent).mtimeMs, modified);
 });
 test('configured paths never create missing agent files or fall back to temp', (t) => {
   const { dir, run } = fixture(t);

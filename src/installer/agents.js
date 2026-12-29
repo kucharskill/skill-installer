@@ -53,10 +53,11 @@ export function section(all, base) {
 }
 
 export function merge(content, block) {
-  const eol = content.includes('\r\n') ? '\r\n' : '\n';
-  const value = block.replaceAll('\n', eol);
   const a = content.indexOf(start),
     b = content.indexOf(end);
+  const existing = a >= 0 && b > a ? content.slice(a, b) : content;
+  const eol = existing.includes('\r\n') ? '\r\n' : '\n';
+  const value = block.replaceAll('\n', eol);
   if (a < 0 && b < 0)
     return (
       content + (content && !content.endsWith('\n') ? eol : '') + value + eol
