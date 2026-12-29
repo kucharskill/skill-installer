@@ -12,7 +12,7 @@ node src/cli.js --home .tmp/demo validate
 node src/cli.js --home .tmp/demo compile
 ```
 
-Open `skills/guide-by-local/SKILL.md` under the temporary directory printed by `compile`. The generated `AGENTS.md` lists the guide as a standalone skill. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
+Open `skills/guide/SKILL.md` under the temporary directory printed by `compile`. The generated `AGENTS.md` lists the guide as a standalone skill. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
 
 ## Choose the home directory
 
@@ -35,7 +35,7 @@ Run `compile` to rebuild configured targets or `compile --dry-run` to preview th
 
 ## Import and update
 
-A library stores a folder per skill. Edit the source library and treat compiled files as generated output.
+The library uses `--name` when supplied and the skill's YAML `name` otherwise. This name identifies the skill in commands, links, output folders and agent files. Names must be unique, including disabled skills. Use `add <source> --name <new-name>` to resolve a name conflict. A source and its `--main` file can be imported only once, regardless of the name. Use `update <name>` for an existing import. Edit the source library and treat compiled files as generated output.
 
 ```sh
 node src/cli.js --home .tmp/demo add https://github.com/statelyai/skills/tree/main/skills/xstate-v5
@@ -47,15 +47,15 @@ Git imports require Git on PATH. The example downloads the repository and copies
 
 | Source | Example input for add |
 | --- | --- |
-| Local folder | `./my-skill --author team` |
-| Local archive | `./release.zip --main bundle/demo/SKILL.md --author team` |
+| Local folder | `./my-skill` |
+| Local archive | `./release.zip --main bundle/demo/SKILL.md` |
 | Git over HTTPS | `https://example.org/team/project.git --main skills/demo/SKILL.md` |
 | npm | `npm:@team/package@latest --main skills/demo/SKILL.md` |
 | Composer | `composer:vendor/package --main skills/demo/SKILL.md` |
 
-Paths in ordinary archives include any top-level folder. For GitHub source archives and registry packages the installer strips a single enclosing folder. Provide `--author` when the source has no author. Use lowercase letters, digits and hyphens. The final ID, including `-by-` and the author, must fit in 64 characters.
+Paths in ordinary archives include any top-level folder. For GitHub source archives and registry packages the installer strips a single enclosing folder. Use lowercase letters, digits and hyphens. Names can contain up to 64 characters.
 
-Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. The separate `skillhub-snapshot` protects local edits. Updates check the Git commit, npm integrity, Composer reference or GitHub release digest when available. For ordinary archives, the CLI compares the downloaded bytes by SHA-256 before extraction. It hashes local skill folders directly. It preserves your Skill Installer tags and refuses to replace locally edited content. Run `update` without an ID to check every import. Failures are reported per skill. Multiple skills can share one download. The CLI rebuilds once if any skill changed. Run `compile` explicitly after manual edits or to recreate missing output.
+Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. The separate `skillhub-snapshot` protects local edits. Updates check the Git commit, npm integrity, Composer reference or GitHub release digest when available. For ordinary archives, the CLI compares the downloaded bytes by SHA-256 before extraction. It hashes local skill folders directly. It preserves your Skill Installer tags and refuses to replace locally edited content. Run `update` without a name to check every import. Failures are reported per skill. Multiple skills can share one download. The CLI rebuilds once if any skill changed. Run `compile` explicitly after manual edits or to recreate missing output.
 
 Downloads and builds use a temporary `work/` folder for the selected home. Each command cleans up its own files and checks for abandoned work from earlier runs. A preview uses scratch space and leaves agent files and skill targets untouched.
 
@@ -65,16 +65,16 @@ To change an existing skill, edit its library copy of `SKILL.md`. For example, a
 
 ```yaml
   skillhub-category: "web, 3d"
-  skillhub-children: xstate-v5-by-statelyai
+  skillhub-children: xstate-v5
 ```
 
 Set `skillhub-visible: "false"` on XState if you want to reach it through the guide or category. Rebuild with `compile` or preview registered targets with `compile --dry-run`.
 
-- Pass comma-separated category names to `--category` and full skill IDs to `--children` or `--related`. Use `--priority mandatory`, `high`, `medium` or `low`.
-- Use `--visible false` for a shared skill that should be reached through links. It compiles to `_assets/<id>/index.md`. Use `--enabled false` to omit a skill.
-- Use `validate` to check the library. Missing children fail validation but allow a partial build with warnings while you add the remaining skills. Resolve cycles and duplicate IDs before building.
+- Pass comma-separated category names to `--category` and skill names to `--children` or `--related`. Use `--priority mandatory`, `high`, `medium` or `low`.
+- Use `--visible false` for a shared skill that should be reached through links. It compiles to `_assets/<name>/index.md`. Use `--enabled false` to omit a skill.
+- Use `validate` to check the library. Missing children fail validation but allow a partial build with warnings while you add the remaining skills. Resolve cycles and duplicate names before building.
 - The compiler considers a contents list when the author’s text exceeds 200 lines and at least three headings share a level. The compiler keeps the author's navigation. It adds a separate outline with a reading hint and a divider when no single list, table or paragraph covers at least 70% of the headings on the first qualifying level. A section counts if that block links to it or to at least 70% of its direct subsections. Repeated links count once. Sections longer than the same threshold expand recursively. Each long section with at least two subsections needs 70% coverage of its own direct children, even when the main navigation is complete. Generated ranges use the final file’s line numbers, starting at 1. Each section includes its subsections and ends before the next heading at the same or a higher level.
-- Use `remove <id>` to move an unreferenced skill into the library's hidden `.removed` folder.
+- Before removing a shared skill, detach its name from every `skillhub-children` and `skillhub-related` list, including disabled skills. Use `remove <name>` to move an unreferenced skill into the library's hidden `.removed` folder.
 
 ## Preview an agent directory
 
@@ -97,4 +97,4 @@ Omitting `--dry-run` writes to the selected target. Add `--register` to remember
 
 You can also edit this file directly. The next compile or automatic publication uses the paths immediately. Removing or changing a path leaves the old copies and instructions in place. Use `compile --dry-run` to preview changes.
 
-Skill Installer manages entire folders marked with `metadata.skillhub-origin: skill-installer` in `<id>/SKILL.md` or `_assets/<id>/index.md`. A rebuild replaces changed folders and removes obsolete ones, including local edits and extra files inside them. Keep your changes in the library. Unmarked folders stay untouched. A name collision stops the build for that target. Use a separate target for each library.
+Skill Installer manages entire folders marked with `metadata.skillhub-origin: skill-installer` in `<name>/SKILL.md` or `_assets/<name>/index.md`. A rebuild replaces changed folders and removes obsolete ones, including local edits and extra files inside them. Keep your changes in the library. Unmarked folders stay untouched. A name collision stops the build for that target. Use a separate target for each library.

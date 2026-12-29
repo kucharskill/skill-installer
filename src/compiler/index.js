@@ -37,13 +37,12 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
 
   const paths = new Map(),
     aliases = new Map(),
-    skillNames = new Map(),
+    originals = new Map(),
     outputs = new Set(),
     entries = [];
   for (const item of all.values()) {
-    for (const name of new Set([item.meta.name, item.name, item.id])) {
-      if (name) skillNames.set(name, skillNames.has(name) ? null : item);
-    }
+    if (item.name)
+      originals.set(item.name, originals.has(item.name) ? null : item);
     const list = item.dir ? files(item.dir) : ['SKILL.md'];
     for (const p of list) {
       const main = p === 'SKILL.md';
@@ -128,7 +127,7 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
     let body = rewrite(sourceDoc, (url, image) => {
       const skill = /^skill:\/\/skillhub\/([^/]+)\/SKILL\.md(#.*)?$/.exec(url);
       if (skill) {
-        const linked = skillNames.get(skill[1]);
+        const linked = all.get(skill[1]) ?? originals.get(skill[1]);
         if (linked) {
           existing.add(linked.output);
           return localLink(linked.output, skill[2] === '#toc' ? '' : skill[2]);

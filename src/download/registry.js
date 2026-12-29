@@ -18,7 +18,6 @@ export async function registry(source, json) {
     return {
       url: dist.tarball,
       integrity: dist.integrity,
-      author: spec.scope?.slice(1) || spec.name,
     };
   }
   const [, name, requested] =
@@ -36,6 +35,5 @@ export async function registry(source, json) {
   return {
     url: release.dist.url,
     reference: release.dist.reference,
-    author: name.split('/')[0],
   };
 }

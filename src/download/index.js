@@ -56,7 +56,6 @@ async function prepare(source, probe) {
   const id = pkg.integrity || pkg.reference || pkg.digest;
   if (!id) data ??= await request(pkg.url);
   return {
-    author: pkg.author,
     hash: id || 'sha256:' + hash(data),
     async fetch(dir) {
       const bytes = data ?? (await request(pkg.url));
@@ -105,14 +104,11 @@ export async function withSources(root, fn) {
       const id = d.hash ?? 'sha256:' + treeHash(path);
       if (id === opts.hash) return { changed: false, hash: id };
       const { ref, ...tags } = opts;
-      const author =
-        opts.author || d.author?.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      check(author, 'Specify --author <slug>');
       return {
         changed: true,
         path,
         hash: id,
-        options: { ...tags, source, main, author, hash: id },
+        options: { ...tags, source, main, hash: id },
       };
     });
   } finally {

@@ -31,9 +31,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
       '--register',
     );
     assert.ok(
-      preview.includes(
-        target.replaceAll('\\', '/') + '/demo-by-local/SKILL.md',
-      ),
+      preview.includes(target.replaceAll('\\', '/') + '/demo/SKILL.md'),
     );
     assert.ok(!existsSync(target));
     assert.equal(readFileSync(agent, 'utf8'), original);
@@ -42,8 +40,8 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
     assert.ok(once.startsWith(original));
     assert.equal(merge(once, block), once);
     assert.throws(() => merge(once + '<!-- SKILL_INSTALLER_END -->', block));
-    mkdirSync(join(target, 'demo-by-local'), { recursive: true });
-    writeFileSync(join(target, 'demo-by-local', 'SKILL.md'), 'own');
+    mkdirSync(join(target, 'demo'), { recursive: true });
+    writeFileSync(join(target, 'demo', 'SKILL.md'), 'own');
     assert.throws(() => run('install', target, '--dry-run'), /Unmanaged/);
   }
   assert.match(run('compile', '--dry-run'), /Temporary output/);
@@ -57,7 +55,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
   const output = run('compile').match(/Temporary output: (.+)/)[1];
   assert.ok(
     readFileSync(
-      join(output, 'skills', 'demo-by-local', 'references', 'notes.md'),
+      join(output, 'skills', 'demo', 'references', 'notes.md'),
       'utf8',
     ).startsWith(head + '## Generated table of contents'),
   );
@@ -73,18 +71,18 @@ test('nested edits cannot corrupt following text', () => {
 
 test('parent before child, unique discovery via category, strict validation', (t) => {
   const { run, dir } = fixture(t);
-  run('create', 'games', '--category', 'web', '--children', 'state-by-local');
+  run('create', 'games', '--category', 'web', '--children', 'state');
   assert.throws(() => run('validate'), /missing/);
   const preview = () =>
     run('install', join(dir, 'target'), '--dry-run').split(
       '<!-- SKILL_INSTALLER_START -->',
     )[1];
-  assert.doesNotMatch(preview(), /state-by-local/);
+  assert.doesNotMatch(preview(), /state/);
   run('create', 'state', '--visible', 'false');
   run('create', 'web', '--type', 'category');
   const text = preview();
-  assert.equal(text.match(/state-by-local/g).length, 1);
-  assert.match(text, /web-by-local/);
+  assert.equal(text.match(/state/g).length, 1);
+  assert.match(text, /web/);
   run('validate');
 });
 
@@ -138,7 +136,7 @@ test('unconfigured homes produce isolated temporary bundles with just the manage
   assert.deepEqual(readdirSync(join(output, 'work')), []);
   assert.equal(pathOf(cmd('compile')), output);
   const agent = join(output, 'AGENTS.md'),
-    skill = join(output, 'skills', 'guide-by-local', 'SKILL.md');
+    skill = join(output, 'skills', 'guide', 'SKILL.md');
   const block = readFileSync(agent, 'utf8');
   assert.equal(
     block.trim(),
@@ -151,12 +149,10 @@ test('unconfigured homes produce isolated temporary bundles with just the manage
   assert.match(cmd('compile'), /0 changes/);
   assert.throws(() => cmd('sync'), /unknown command/);
   const other = pathOf(
-    run('add', join(home, 'skills', 'guide'), '--author', 'copy'),
+    run('add', join(home, 'skills', 'guide'), '--name', 'copy'),
   );
   assert.notEqual(other, output);
-  assert.ok(
-    readFileSync(join(other, 'AGENTS.md'), 'utf8').includes('guide-by-copy'),
-  );
+  assert.ok(readFileSync(join(other, 'AGENTS.md'), 'utf8').includes('copy'));
   assert.equal(readFileSync(agent, 'utf8'), block);
   writeFileSync(agent, 'Local');
   cmd('compile');
@@ -197,10 +193,7 @@ test('temporary output does not retain disabled skills or fail on an empty libra
   const { dir, run } = fixture(t);
   run('create', 'demo', '--enabled', 'false');
   const bundle = run('compile').match(/Temporary output: (.+)/)[1];
-  assert.doesNotMatch(
-    readFileSync(join(bundle, 'AGENTS.md'), 'utf8'),
-    /demo-by-local/,
-  );
+  assert.doesNotMatch(readFileSync(join(bundle, 'AGENTS.md'), 'utf8'), /demo/);
   assert.match(run('remove', 'demo'), /0 changes/);
   assert.ok(!existsSync(join(dir, 'config.json')));
 });
@@ -212,7 +205,7 @@ test('sync replaces and removes only tagged skill directories, including hidden 
   const bundle = run('compile').match(/Temporary output: (.+)/)[1];
   assert.deepEqual(readdirSync(bundle).sort(), ['AGENTS.md', 'skills', 'work']);
   const skills = join(bundle, 'skills'),
-    guide = join(skills, 'guide-by-local'),
+    guide = join(skills, 'guide'),
     assets = join(skills, '_assets');
   const extra = join(guide, 'extra');
   writeFileSync(extra, 'generated locally');
@@ -242,7 +235,7 @@ test('removing the origin tag releases a folder even when its skill disappears',
   const { run } = fixture(t);
   run('create', 'guide');
   const bundle = run('compile').match(/Temporary output: (.+)/)[1];
-  const file = join(bundle, 'skills', 'guide-by-local', 'SKILL.md');
+  const file = join(bundle, 'skills', 'guide', 'SKILL.md');
   const text = readFileSync(file, 'utf8').replace(
     'skillhub-origin: skill-installer',
     'source: skillhub',

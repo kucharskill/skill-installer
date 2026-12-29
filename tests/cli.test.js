@@ -80,11 +80,11 @@ test('library precedence and user defaults are independent of the working direct
     ),
   );
   env.SKILL_INSTALLER_HOME = '';
-  assert.match(invoke(other, 'list'), /default-skill-by-local/);
+  assert.match(invoke(other, 'list'), /default-skill/);
   env.SKILL_INSTALLER_HOME = home;
   invoke(other, 'create', 'custom');
   assert.ok(existsSync(join(home, 'skills', 'custom', 'SKILL.md')));
-  assert.match(invoke(dir, 'list'), /custom-by-local/);
+  assert.match(invoke(dir, 'list'), /custom/);
   env.SKILL_INSTALLER_HOME = 'relative';
   assert.throws(() => invoke(dir, 'list'), /absolute directory/);
   assert.throws(() => invoke(dir, '--home', '', 'list'), /non-empty/);
@@ -102,4 +102,12 @@ test('library precedence and user defaults are independent of the working direct
 test('retired path option is rejected', (t) => {
   const { run } = fixture(t);
   assert.throws(() => run('add', 'unused', '--path', 'demo'), /unknown option/);
+});
+
+test('author is no longer an installer option', (t) => {
+  const { run } = fixture(t);
+  assert.throws(
+    () => run('add', 'unused', '--author', 'example'),
+    /unknown option/,
+  );
 });

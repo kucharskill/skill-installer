@@ -59,7 +59,6 @@ export function git(source, ref, probe) {
   }
   return {
     hash: remote && identity(remote),
-    author: url.split('/').at(-2),
     fetch(dir) {
       const path = join(dir, 'repo');
       run([

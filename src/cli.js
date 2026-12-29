@@ -52,7 +52,6 @@ cli
   });
 function options(command) {
   return command
-    .option('--author <author>', 'author or product slug')
     .option('--title <text>')
     .option('--description <text>')
     .option('--category <list>')
@@ -69,9 +68,7 @@ function report({ id, warnings }) {
 }
 options(
   cli.command('create <name>').description('Create a starter SKILL.md'),
-).action((name, opts) =>
-  report(create(root(), name, { author: 'local', ...opts })),
-);
+).action((name, opts) => report(create(root(), name, opts)));
 options(
   cli
     .command('add <source>')
@@ -91,7 +88,7 @@ options(
 import { withSources } from './download/index.js';
 import { find } from './library.js';
 cli
-  .command('update [id]')
+  .command('update [name]')
   .description('Refresh one or all imported sources')
   .action((id) =>
     withSources(root(), async (load) => {
@@ -114,7 +111,7 @@ cli
   );
 cli
   .command('list')
-  .description('List skill IDs and folders')
+  .description('List skill names and folders')
   .action(() => {
     const errors = [];
     for (const x of scan(root(), { errors }))
@@ -137,7 +134,7 @@ cli
     });
   });
 cli
-  .command('remove <id>')
+  .command('remove <name>')
   .description('Move an unreferenced skill to .removed')
   .action((id) => console.log(remove(root(), id)));
 

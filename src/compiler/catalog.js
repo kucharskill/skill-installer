@@ -1,6 +1,5 @@
 import { posix } from 'node:path';
 import { href, label } from './markdown.js';
-import { check, slug } from '../metadata.js';
 
 const priorities = ['mandatory', 'high', 'medium', 'low'];
 export function catalog(items) {
@@ -15,10 +14,8 @@ export function catalog(items) {
     definitions = new Map();
   for (const item of skills)
     if (item.meta.type === 'category') {
-      const name = item.meta.name ?? item.name;
-      check(!definitions.has(name), 'Duplicate category: ' + name);
-      definitions.set(name, item);
-      groups.set(name, []);
+      definitions.set(item.id, item);
+      groups.set(item.id, []);
     }
   for (const item of skills) {
     item.output = item.visible
@@ -36,8 +33,7 @@ export function catalog(items) {
       defined.members = members;
       continue;
     }
-    const id = slug(name + '-by-skillhub');
-    check(!byId.has(id), 'Duplicate category ID ' + id);
+    const id = name;
     const group = {
       id,
       description: 'Choose skills for ' + name + '.',

@@ -5,13 +5,13 @@ export function check(value, message) {
   if (!value) throw new Error(message);
 }
 
-export function slug(value) {
+export function slug(value, hint = '') {
   check(
     typeof value === 'string' &&
       /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) &&
       value.length <= 64 &&
       !/^(con|prn|aux|nul|com\d|lpt\d)$/.test(value),
-    'Invalid name: ' + value,
+    'Invalid name: ' + value + hint,
   );
   return value;
 }
@@ -35,7 +35,7 @@ export function frontmatter(text) {
 }
 
 const managedTag =
-  /^skillhub-(source|main|hash|author|snapshot|name|title|description|category|type|priority|children|related|visible|enabled)$/;
+  /^skillhub-(source|main|hash|snapshot|name|title|description|category|type|priority|children|related|visible|enabled)$/;
 export function parse(text, overrides = {}) {
   const { doc, body } = frontmatter(text);
   if (overrides.hash && doc.has('metadata'))
@@ -43,7 +43,9 @@ export function parse(text, overrides = {}) {
       if (
         typeof key === 'string' &&
         key.startsWith('skillhub-') &&
-        (!managedTag.test(key) || key === 'skillhub-snapshot')
+        (!managedTag.test(key) ||
+          key === 'skillhub-snapshot' ||
+          key === 'skillhub-name')
       )
         doc.deleteIn(['metadata', key]);
   for (const [key, value] of Object.entries(overrides)) {
@@ -77,7 +79,10 @@ export function parse(text, overrides = {}) {
     check(['true', 'false'].includes(value), 'Invalid ' + key + ' for ' + name);
     return value === 'true';
   };
-  const id = slug(slug(meta.name ?? name) + '-by-' + slug(meta.author));
+  const id = slug(
+    meta.name ?? name,
+    overrides.hash ? '. Supply a valid name with --name.' : '',
+  );
   check(
     !('type' in meta) || meta.type === 'category',
     'Invalid type for ' + id,

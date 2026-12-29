@@ -67,6 +67,7 @@ test('prefer alias and repository-root matches, translate Skill Hub toc to the l
       '[source](.github/two/SKILL.md) [helper](skill://skillhub/helper/SKILL.md#toc)',
     ],
     ['two', 'hello'],
+    ['helper', 'other skill'],
   ]) {
     const folder = resolve(repo, '.github', name);
     mkdirSync(folder, { recursive: true });
@@ -80,17 +81,12 @@ test('prefer alias and repository-root matches, translate Skill Hub toc to the l
       repo,
       '--main',
       '.github/' + name + '/SKILL.md',
-      '--author',
-      'example',
       '--name',
-      name === 'two' ? 'helper' : 'one',
+      name === 'two' ? 'helper' : name === 'helper' ? 'renamed' : name,
     );
   }
   const base = run('compile').match(/Temporary output: (.+)/)[1];
-  const text = readFileSync(
-    resolve(base, 'skills/one-by-example/SKILL.md'),
-    'utf8',
-  );
-  assert.equal(text.match(/helper-by-example\/SKILL.md/g).length, 2);
+  const text = readFileSync(resolve(base, 'skills/one/SKILL.md'), 'utf8');
+  assert.equal(text.match(/helper\/SKILL.md/g).length, 2);
   assert.doesNotMatch(text, /skill:\/\/|#toc/);
 });

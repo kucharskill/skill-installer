@@ -6,7 +6,8 @@ import {
   copyFileSync,
   mkdirSync,
 } from 'node:fs';
-import { join, dirname, resolve, basename } from 'node:path';
+import { join, dirname, resolve, basename, isAbsolute } from 'node:path';
+import { pathKey } from './home.js';
 import { stringify } from 'yaml';
 import { randomUUID } from 'node:crypto';
 import { parse, render, check, slug } from './metadata.js';
@@ -45,16 +46,49 @@ export function scan(root, { optional = false, errors } = {}) {
 export function validate(items, strict = true, errors = []) {
   const active = new Map(),
     warnings = [];
+  const sources = new Map();
   for (const item of items) {
-    if (active.has(item.id))
+    const { source, main } = item.meta;
+    let duplicate = false;
+    if (source) {
+      const key = JSON.stringify(
+        isAbsolute(source)
+          ? [pathKey(source), pathKey(join(source, main))]
+          : [source, main],
+      );
+      duplicate = sources.has(key);
+      if (duplicate)
+        errors.push(
+          'Source already added as ' +
+            sources.get(key) +
+            '. Use update ' +
+            sources.get(key) +
+            '.',
+        );
+      else sources.set(key, item.id);
+    }
+    if (!duplicate && active.has(item.id))
       errors.push(
-        'Duplicate skill ID: ' +
+        'Duplicate skill name: ' +
           item.id +
-          '. Set a different --author or --name.',
+          '. Choose a different name' +
+          (item.meta.source ? ' with --name' : '') +
+          '.',
       );
     active.set(item.id, item);
   }
   for (const item of items) if (!item.enabled) active.delete(item.id);
+  for (const name of new Set(
+    [...active.values()].flatMap((item) => item.categories),
+  )) {
+    const existing = active.get(name);
+    if (existing && existing.meta.type !== 'category')
+      errors.push(
+        'Duplicate skill name: ' +
+          name +
+          ' conflicts with a generated category. Choose another name with --name or rename the category.',
+      );
+  }
   const stack = new Set(),
     done = new Set();
   function visit(item) {
@@ -118,25 +152,18 @@ export function add(
   delete meta.snapshot;
   const item = parse(text, meta);
   const items = current.filter((x) => x.dir !== previous?.dir);
-  check(
-    !items.some(
-      (x) => x.meta.source === meta.source && x.meta.main === meta.main,
-    ),
-    'Source already added',
-  );
   const warnings = validate([...items, item], false);
   if (item.doc.getIn(['metadata', 'source']) === 'skillhub')
     warnings.push(
       'Skill Hub copy may depend on its MCP server. Prefer the original skill folder.',
     );
-  const base = slug(item.meta.name ?? item.name);
-  let dest = join(root, base);
-  if (existsSync(dest))
-    dest += '-' + hash(JSON.stringify([meta.source, meta.main])).slice(0, 10);
+  let dest = join(root, item.id);
   if (previous) {
     check(
-      previous.id === item.id && previous.name === item.name,
-      'Upstream identity changed',
+      previous.id === item.id,
+      'Upstream name changed. Set skillhub-name to ' +
+        previous.id +
+        ' to keep the current name.',
     );
     check(
       previous.meta.snapshot === snapshot(previous.dir),
@@ -179,7 +206,7 @@ function snapshot(dir) {
 }
 
 export function find(items, id) {
-  const matches = items.filter((x) => x.id === id || x.name === id);
+  const matches = items.filter((item) => item.id === id);
   check(matches.length === 1, 'Unknown or ambiguous skill: ' + id);
   return matches[0];
 }
@@ -187,10 +214,21 @@ export function find(items, id) {
 export function remove(root, id) {
   const items = scan(root);
   const item = find(items, id);
-  const users = items.filter(
-    (x) => x !== item && [...x.children, ...x.related].includes(item.id),
+  const users = items.flatMap((x) =>
+    x === item
+      ? []
+      : ['children', 'related']
+          .filter((key) => x[key].includes(item.id))
+          .map((key) => x.id + ' (skillhub-' + key + ')'),
   );
-  check(!users.length, 'Referenced by ' + users.map((x) => x.id).join(', '));
+  check(
+    !users.length,
+    'Referenced by ' +
+      users.join(', ') +
+      '. Remove these references before removing ' +
+      item.id +
+      '.',
+  );
   const dest = safePath(root, '.removed/' + item.id + '-' + randomUUID());
   mkdirSync(dirname(dest), { recursive: true });
   move(item.dir, dest);

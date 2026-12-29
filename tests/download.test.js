@@ -50,7 +50,7 @@ test('safe updates preserve local edits and tags', (t) => {
       'metadata:\n  skillhub-title: Custom\n  skillhub-revision: old\n---\nBody',
     ),
   );
-  run('add', source, '--author', 'user', '--priority', 'high');
+  run('add', source, '--priority', 'high');
   const imported = readFileSync(join(root, 'demo', 'SKILL.md'), 'utf8');
   assert.match(imported, /skillhub-title: Custom/);
   assert.doesNotMatch(imported, /skillhub-revision/);
@@ -63,9 +63,7 @@ test('safe updates preserve local edits and tags', (t) => {
     local,
     sample.replace(
       '---\nBody',
-      'metadata:\n  skillhub-author: user\n  skillhub-source: ' +
-        source +
-        '\n---\nEdited',
+      'metadata:\n  skillhub-source: ' + source + '\n---\nEdited',
     ),
   );
   writeFileSync(original, sample + 'v3');
@@ -93,7 +91,7 @@ test('HTTP ZIP shared across two paths, invalid paths refused', async (t) => {
     for (const name of ['one', 'two']) {
       const d = await load(url, {
         main: 'repo/' + name + '/SKILL.md',
-        author: name,
+        name,
       });
       assert.match(d.options.hash, /^sha256:/);
       add(root, d.path, d.options);
@@ -121,7 +119,7 @@ test('Git import and npm/Composer registry archives without package execution', 
     '-qm',
     'Initial',
   );
-  run('add', 'git:' + repo, '--author', 'git');
+  run('add', 'git:' + repo);
   assert.match(run('update'), /unchanged/);
   git(
     '-c',
@@ -137,7 +135,6 @@ test('Git import and npm/Composer registry archives without package execution', 
   await withSources(root, async (load) => {
     const d = await load('git:' + repo, {
       ref: 'release',
-      author: 'example',
       hash: 'sha1:' + git('rev-parse', 'HEAD').toString().trim(),
     });
     assert.equal(d.changed, false);
@@ -162,7 +159,7 @@ test('Git import and npm/Composer registry archives without package execution', 
   });
   await withSources(root, async (load) => {
     for (const source of ['npm:demo', 'composer:vendor/demo']) {
-      const d = await load(source, {});
+      const d = await load(source, { name: source.split(':')[0] });
       assert.equal(d.options.main, 'SKILL.md');
       assert.match(d.options.hash, /^sha(512-|256:)/);
       for (const key of ['version', 'revision', 'sha256', 'path', 'ref'])
@@ -261,7 +258,7 @@ test('two changed skills rebuild once, unchanged imports skip compilation', (t) 
     const file = join(folder, 'SKILL.md');
     const text = sample.replace('name: demo', 'name: ' + name);
     writeFileSync(file, text);
-    run('add', folder, '--author', 'example');
+    run('add', folder);
     return () => writeFileSync(file, text + 'updated');
   });
   assert.doesNotMatch(run('update'), /Temporary output/);

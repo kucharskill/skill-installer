@@ -56,6 +56,6 @@ test('a configured target immediately follows the current agent path', (t) => {
   const original = disk.get(agent);
   assert.match(sync(next).id, /2 changes/);
   assert.equal(disk.get(agent), original);
-  assert.match(disk.get(next).toString(), /demo-by-local/);
+  assert.match(disk.get(next).toString(), /demo/);
   assert.match(sync(next).id, /0 changes/);
 });

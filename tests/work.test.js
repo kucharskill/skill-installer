@@ -57,9 +57,9 @@ test('failed update and install preview leave no operation folders', (t) => {
   const work = join(temporaryOutput(root, true), 'work');
   const source = join(dir, 'source');
   run('--home', source, 'create', 'demo');
-  run('add', join(source, 'skills', 'demo'), '--author', 'example');
+  run('add', join(source, 'skills', 'demo'));
   run('--home', source, 'remove', 'demo');
-  assert.throws(() => run('update'), /demo-by-example/);
+  assert.throws(() => run('update'), /demo/);
   assert.deepEqual(readdirSync(work), []);
   assert.throws(
     () =>
