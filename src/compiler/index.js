@@ -7,6 +7,7 @@ import {
   readdirSync,
 } from 'node:fs';
 import { join, dirname, relative, posix, resolve } from 'node:path';
+import { gitTarget } from '../download/location.js';
 import { stringify } from 'yaml';
 import { scan, validate } from '../library.js';
 import { check } from '../metadata.js';
@@ -15,7 +16,8 @@ import { catalog, links } from './catalog.js';
 import { contents, href, rewrite, slash } from './markdown.js';
 
 function origin(item, p) {
-  const { source, path } = item.meta;
+  const { source, main } = item.meta;
+  const path = main && posix.dirname(main);
   if (source && /^(github:|git:|git\+|https?:|npm:|composer:)/.test(source))
     return source + '|' + posix.normalize(posix.join(path || '.', p));
   return slash(resolve(source || item.dir, path || '.', p));
@@ -114,13 +116,16 @@ export function build(root, stage, { base, limit = 200 } = {}) {
       if (target)
         return href(out, target, base).replace(/>$/, () => suffix + '>');
       warnings.push(out + ': unresolved ' + url);
-      const { source, revision } = item.meta;
-      if (source?.startsWith('github:') && /^[0-9a-f]{40}$/.test(revision)) {
+      const { source } = item.meta;
+      const repo = source && gitTarget(source)?.repo;
+      const revision =
+        item.meta.hash?.replace(/^sha(?:1|256):/, '') ?? item.meta.revision;
+      if (repo && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(revision)) {
         const part = key.slice(source.length + 1);
         if (!part.startsWith('..'))
           return (
-            '<https://github.com/' +
-            source.slice(7) +
+            '<' +
+            repo +
             '/blob/' +
             revision +
             '/' +

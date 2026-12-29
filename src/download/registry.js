@@ -16,7 +16,6 @@ export async function registry(source, json) {
       'No matching npm release with integrity',
     );
     return {
-      version,
       url: dist.tarball,
       integrity: dist.integrity,
       author: spec.scope?.slice(1) || spec.name,
@@ -35,9 +34,8 @@ export async function registry(source, json) {
   const release = versions[key];
   check(release?.dist?.url, 'No matching Composer distribution');
   return {
-    version: key,
     url: release.dist.url,
-    revision: release.dist.reference,
+    reference: release.dist.reference,
     author: name.split('/')[0],
   };
 }

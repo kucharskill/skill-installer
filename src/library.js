@@ -98,9 +98,7 @@ export function add(root, source, options, previous) {
   const items = scan(root).filter((x) => x.dir !== previous?.dir);
   check(
     !items.some(
-      (x) =>
-        x.meta.source === meta.source &&
-        (x.meta.path || '') === (meta.path || ''),
+      (x) => x.meta.source === meta.source && x.meta.main === meta.main,
     ),
     'Source already added',
   );
@@ -108,7 +106,7 @@ export function add(root, source, options, previous) {
   const base = slug(item.meta.name ?? item.name);
   let dest = join(root, base);
   if (existsSync(dest))
-    dest += '-' + hash(JSON.stringify([meta.source, meta.path])).slice(0, 10);
+    dest += '-' + hash(JSON.stringify([meta.source, meta.main])).slice(0, 10);
   if (previous) {
     check(
       previous.id === item.id && previous.name === item.name,
@@ -147,8 +145,8 @@ export function add(root, source, options, previous) {
 
 function snapshot(dir) {
   const item = parse(readFileSync(join(dir, 'SKILL.md'), 'utf8'));
-  for (const key of Object.keys(item.meta))
-    item.doc.deleteIn(['metadata', 'skillhub-' + key]);
+  for (const key of Object.keys(item.doc.toJS().metadata ?? {}))
+    if(key.startsWith('skillhub-'))item.doc.deleteIn(['metadata',key]);
   return hash(
     JSON.stringify([
       render(item),

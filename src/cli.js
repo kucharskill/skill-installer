@@ -73,6 +73,7 @@ options(
     ),
 )
   .option('--name <name>')
+  .option('--main <file>', 'relative path to SKILL.md inside source')
   .option('--path <folder>', 'skill folder inside source')
   .option('--ref <ref>', 'Git branch or tag')
   .action((source, opts) =>
@@ -93,11 +94,7 @@ cli
         if (!item.meta.source) continue;
         try {
           const d = await load(item.meta.source, item.meta);
-          if (
-            d.options.sha256 === item.meta.sha256 &&
-            d.options.revision === item.meta.revision &&
-            d.options.version === item.meta.version
-          )
+          if (d.options.hash === item.meta.hash)
             console.log(item.id + ' unchanged');
           else report(add(root(), d.path, d.options, item));
         } catch (error) {

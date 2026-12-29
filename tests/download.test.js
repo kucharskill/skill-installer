@@ -11,6 +11,22 @@ import * as tar from 'tar';
 import ssri from 'ssri';
 import { fixture } from './fixture.js';
 import { withSources } from '../src/download/index.js';
+import { location, gitTarget } from '../src/download/location.js';
+test('GitHub folder, blob and stored entry share one address', () => {
+  const source = 'https://github.com/owner/repo/tree/Dev';
+  const main = 'skills/Demo/SKILL.md';
+  for (const url of [
+    source + '/skills/Demo',
+    source.replace('/tree/', '/blob/') + '/' + main,
+  ])
+    assert.deepEqual(location(url), { source, main });
+  assert.deepEqual(location(source, { main }), { source, main });
+  assert.equal(
+    gitTarget(location('github:Owner/Repo', { ref: 'feature/X' }).source).ref,
+    'feature/X',
+  );
+  assert.throws(() => location(source, { main: '../SKILL.md' }), /outside/);
+});
 import { add } from '../src/library.js';
 
 const sample = '---\nname: demo\ndescription: Hello\n---\nBody\n';
@@ -60,8 +76,11 @@ test('HTTP ZIP shared across two paths, invalid paths refused', async (t) => {
   const url = 'http://127.0.0.1:' + server.address().port + '/skills.zip';
   await withSources(root, async (load) => {
     for (const name of ['one', 'two']) {
-      const d = await load(url, { path: name, author: name });
-      assert.equal(d.options.revision, 'test');
+      const d = await load(url, {
+        main: 'repo/' + name + '/SKILL.md',
+        author: name,
+      });
+      assert.match(d.options.hash, /^sha256:/);
       add(root, d.path, d.options);
     }
     await assert.rejects(load(url, { path: '../escape' }), /outside/);
@@ -109,7 +128,10 @@ test('Git import and npm/Composer registry archives without package execution', 
   await withSources(root, async (load) => {
     for (const source of ['npm:demo', 'composer:vendor/demo']) {
       const d = await load(source, {});
-      assert.equal(d.options.version, '1.0.0');
+      assert.equal(d.options.main, 'SKILL.md');
+      assert.match(d.options.hash, /^sha(512-|256:)/);
+      for (const key of ['version', 'revision', 'sha256', 'path', 'ref'])
+        assert.ok(!(key in d.options));
       add(root, d.path, d.options);
     }
   });

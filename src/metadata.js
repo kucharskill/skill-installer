@@ -1,3 +1,4 @@
+import { location } from './download/location.js';
 import { parseDocument, isMap } from 'yaml';
 
 export function check(value, message) {
@@ -30,6 +31,16 @@ export function parse(text, overrides = {}) {
     !doc.has('metadata') || isMap(doc.get('metadata')),
     'Expected a metadata mapping',
   );
+  if (overrides.hash && doc.has('metadata'))
+    for (const key of [
+      'ref',
+      'path',
+      'version',
+      'revision',
+      'sha256',
+      'snapshot',
+    ])
+      doc.deleteIn(['metadata', 'skillhub-' + key]);
   for (const [key, value] of Object.entries(overrides)) {
     if (value !== undefined)
       doc.setIn(['metadata', 'skillhub-' + key], String(value));
@@ -45,6 +56,12 @@ export function parse(text, overrides = {}) {
       .filter(([k]) => k.startsWith('skillhub-'))
       .map(([k, v]) => [k.slice(9), v]),
   );
+  if (meta.source) {
+    const normalized = location(meta.source, meta);
+    if (!meta.main) delete meta.path;
+    Object.assign(meta, normalized);
+    delete meta.ref;
+  }
   const list = (key) => [
     ...new Set(
       String(meta[key] ?? '')
