@@ -1,13 +1,39 @@
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, parse, resolve } from 'node:path';
 import { check } from './metadata.js';
-import { safePath } from './files.js';
+import { realpathSync, lstatSync, mkdirSync } from 'node:fs';
+import { hash, safePath } from './files.js';
 
 const absolute = (path) =>
   typeof path === 'string' &&
   isAbsolute(path) &&
   (process.platform !== 'win32' || parse(path).root.length > 1);
 
+const defaultHome = () => resolve(homedir(), '.skill-installer');
+
+export function temporaryOutput(root, dryRun) {
+  const key = pathKey(dirname(root));
+  const name =
+    key === pathKey(defaultHome()) ? 'default' : hash(key).slice(0, 16);
+  const temp = realpathSync.native(tmpdir());
+  const uid = process.getuid?.();
+  const parent = safePath(
+    temp,
+    uid === undefined ? 'skill-installer' : 'skill-installer-' + uid,
+  );
+  const output = safePath(parent, name);
+  if (uid !== undefined)
+    for (const dir of [parent, output]) {
+      if (!dryRun) mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const stat = lstatSync(dir, { throwIfNoEntry: false });
+      if (stat)
+        check(
+          stat.isDirectory() && stat.uid === uid && !(stat.mode & 0o077),
+          'Expected a private temporary directory: ' + dir,
+        );
+    }
+  return output;
+}
 export function libraryRoot(home) {
   if (home !== undefined) {
     check(home.trim(), 'Expected a non-empty --home directory');
@@ -18,10 +44,7 @@ export function libraryRoot(home) {
     !configured || absolute(configured),
     'Set SKILL_INSTALLER_HOME to an absolute directory or use --home.',
   );
-  return resolve(
-    configured || resolve(homedir(), '.skill-installer'),
-    'skills',
-  );
+  return resolve(configured || defaultHome(), 'skills');
 }
 
 export const pathKey = (path) =>

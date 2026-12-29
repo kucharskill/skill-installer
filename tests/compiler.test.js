@@ -31,7 +31,7 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
   mkdirSync(refs);
   writeFileSync(join(refs, 'notes.md'), '[up](../SKILL.md)');
   const before = readFileSync(source, 'utf8');
-  run('compile', '--toc', '2');
+  run('compile', '--out', 'dist', '--toc', '2');
   const out = join(dir, 'dist');
   const file = join(out, 'games-by-local', 'SKILL.md');
   const text = readFileSync(file, 'utf8');
@@ -56,9 +56,9 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
   );
   const row = text.match(/#related-skills>\), lines (\d+)/);
   assert.equal(text.split('\n')[Number(row[1]) - 1], '## Related skills');
-  assert.match(run('compile', '--toc', '2'), /0 changes/);
+  assert.match(run('compile', '--out', 'dist', '--toc', '2'), /0 changes/);
   assert.equal(readFileSync(file, 'utf8'), text);
   assert.equal(readFileSync(source, 'utf8'), before);
   appendFileSync(file, 'edited');
-  assert.throws(() => run('compile'), /edited output/);
+  assert.throws(() => run('compile', '--out', 'dist'), /edited output/);
 });

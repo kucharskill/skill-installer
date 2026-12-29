@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fixture } from './fixture.js';
 import { merge } from '../src/installer/agents.js';
@@ -38,7 +38,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
     writeFileSync(join(target, 'demo-by-local', 'SKILL.md'), 'own');
     assert.throws(() => run('install', target, '--dry-run'), /Unmanaged/);
   }
-  assert.equal(run('sync', '--dry-run'), 'No registered targets');
+  assert.match(run('sync', '--dry-run'), /Temporary output/);
   const refs = join(root, 'demo', 'references');
   mkdirSync(refs);
   const head = '---\nname: text\n---\n';
@@ -46,7 +46,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
     join(refs, 'notes.md'),
     head + '# Title\n\n## Read\n## Write\n## Check\n',
   );
-  run('compile', '--toc', '1');
+  run('compile', '--out', 'dist', '--toc', '1');
   assert.ok(
     readFileSync(
       join(dir, 'dist', 'demo-by-local', 'references', 'notes.md'),
@@ -92,7 +92,8 @@ test('sync reads only the selected home and validates the target paths before pr
     writeFileSync(config, '\ufeff' + JSON.stringify({ targets }));
   save([{ target, agent }, { target: join(dir, 'other') }]);
   const sync = () => run('--home', home, 'sync', '--dry-run');
-  assert.equal(run('sync', '--dry-run'), 'No registered targets');
+  run('create', 'isolated');
+  assert.match(run('sync', '--dry-run'), /Temporary output/);
   assert.equal(sync().match(/Preview only/g).length, 2);
   assert.match(run('--home', home, 'update'), /Pending target/);
   const preview = run(
@@ -115,4 +116,69 @@ test('sync reads only the selected home and validates the target paths before pr
   assert.throws(sync, /Duplicate target/);
   save([{ target: 'relative' }]);
   assert.throws(sync, /absolute/);
+});
+
+test('unconfigured homes produce isolated temporary bundles with just the managed block', (t) => {
+  const { dir, run } = fixture(t);
+  const home = join(dir, '.skill-installer');
+  const cmd = (...args) => run('--home', home, ...args);
+  cmd('create', 'guide');
+  const pathOf = (result) => result.match(/Temporary output: (.+)/)[1];
+  const preview = cmd('sync', '--dry-run');
+  const output = pathOf(preview);
+  assert.equal(basename(output), 'default');
+  assert.ok(!existsSync(output));
+  assert.equal(pathOf(cmd('compile')), output);
+  const agent = join(output, 'AGENTS.md'),
+    skill = join(output, 'skills', 'guide-by-local', 'SKILL.md');
+  const block = readFileSync(agent, 'utf8');
+  assert.equal(
+    block.trim(),
+    preview.slice(preview.indexOf('<!-- SKILL_INSTALLER_START')),
+  );
+  assert.ok(block.includes(skill.replaceAll('\\', '/')));
+  assert.ok(existsSync(skill));
+  assert.ok(!existsSync(join(home, 'config.json')));
+  assert.ok(!existsSync(join(dir, 'dist')));
+  assert.match(cmd('compile'), /0 changes/);
+  assert.match(cmd('sync'), /0 changes/);
+  const other = pathOf(
+    run('add', join(home, 'skills', 'guide'), '--author', 'copy'),
+  );
+  assert.notEqual(other, output);
+  assert.ok(
+    readFileSync(join(other, 'AGENTS.md'), 'utf8').includes('guide-by-copy'),
+  );
+  assert.equal(readFileSync(agent, 'utf8'), block);
+  writeFileSync(agent, 'unmanaged');
+  assert.throws(() => cmd('compile'), /edited file/);
+  assert.equal(readFileSync(agent, 'utf8'), 'unmanaged');
+});
+test('configured paths never create missing agent files or fall back to temp', (t) => {
+  const { dir, run } = fixture(t);
+  run('create', 'demo');
+  const agent = join(dir, 'missing.md'),
+    target = join(dir, 'target');
+  const temp = run('sync', '--dry-run').match(/Temporary output: (.+)/)[1];
+  writeFileSync(
+    join(dir, 'config.json'),
+    JSON.stringify({ targets: [{ target, agent }] }),
+  );
+  assert.match(run('compile'), /Pending target/);
+  assert.throws(() => run('sync', '--dry-run'), /Missing agent file/);
+  assert.ok(!existsSync(agent) && !existsSync(temp) && !existsSync(target));
+  run('compile', '--out', 'export');
+  assert.ok(!existsSync(join(dir, 'export', 'AGENTS.md')));
+});
+
+test('temporary output does not retain disabled skills or fail on an empty library', (t) => {
+  const { dir, run } = fixture(t);
+  run('create', 'demo', '--enabled', 'false');
+  const bundle = run('compile').match(/Temporary output: (.+)/)[1];
+  assert.doesNotMatch(
+    readFileSync(join(bundle, 'AGENTS.md'), 'utf8'),
+    /demo-by-local/,
+  );
+  assert.match(run('remove', 'demo'), /0 changes/);
+  assert.ok(!existsSync(join(dir, 'config.json')));
 });

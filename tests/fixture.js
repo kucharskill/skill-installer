@@ -16,6 +16,9 @@ export function fixture(t) {
       env: {
         ...process.env,
         SKILL_INSTALLER_HOME: dir,
+        TEMP: dir,
+        TMP: dir,
+        TMPDIR: dir,
         HOME: dir,
         USERPROFILE: dir,
       },

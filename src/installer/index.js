@@ -1,12 +1,18 @@
 import {
   existsSync,
   readFileSync,
+  writeFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
   lstatSync,
 } from 'node:fs';
-import { readConfig, validateTargets, pathKey } from '../home.js';
+import {
+  temporaryOutput,
+  readConfig,
+  validateTargets,
+  pathKey,
+} from '../home.js';
 import { join, resolve, dirname } from 'node:path';
 import atomic from 'write-file-atomic';
 import { scan } from '../library.js';
@@ -59,9 +65,15 @@ export function apply(plan, { readCurrent = read, write = save } = {}) {
     throw error;
   }
 }
-export function refresh(root, { dryRun = false, automatic = false } = {}) {
+export function refresh(
+  root,
+  { dryRun = false, automatic = false, limit } = {},
+) {
   const { targets } = readConfig(root, read);
-  if (!targets.length) return [];
+  if (!targets.length) {
+    const target = temporaryOutput(root, dryRun);
+    return [publish(root, target, { temporary: true, dryRun, limit })];
+  }
   const errors = [];
   const items = scan(root);
   const results = targets.map(({ target, agent }) => {
@@ -72,6 +84,7 @@ export function refresh(root, { dryRun = false, automatic = false } = {}) {
         items,
         automatic,
         configured: true,
+        limit,
       });
     } catch (error) {
       errors.push(target + ': ' + error.message);
@@ -96,6 +109,7 @@ function publish(
     register,
     limit = 200,
     portable,
+    temporary,
     items,
     automatic,
     configured,
@@ -118,24 +132,42 @@ function publish(
   mkdirSync(temp, { recursive: true });
   const stage = mkdtempSync(join(temp, 'skill-preview-'));
   try {
-    const { all, warnings } = build(root, stage, {
-      base: portable ? undefined : base,
-      limit,
-      items,
-    });
+    const skills = temporary ? join(base, 'skills') : base;
+    const { all, warnings } = build(
+      root,
+      temporary ? join(stage, 'skills') : stage,
+      {
+        base: portable ? undefined : skills,
+        limit,
+        items,
+      },
+    );
+    const block = temporary || agent || dryRun ? section(all, skills) : '';
+    if (temporary) writeFileSync(join(stage, 'AGENTS.md'), block + '\n');
     const marker = manifestName;
     const manifest = safePath(base, marker);
     const old = readTarget(manifest);
     check(
-      all.size || (old && existsSync(join(root, '.removed'))),
+      temporary || all.size || (old && existsSync(join(root, '.removed'))),
       'Refusing to sync an empty library',
     );
-    const owner = portable ? { portable: true } : { library: root };
+    if (temporary && !old && existsSync(base))
+      check(
+        !files(base, base, true).length,
+        'Missing temporary output manifest. Preserve any edits and move this folder aside before rebuilding: ' +
+          base,
+      );
+    const owner = portable
+      ? { portable: true }
+      : temporary
+        ? { temporary: true, library: root }
+        : { library: root };
     const previous = old ? JSON.parse(old) : { ...owner, files: {} };
     check(
       portable
         ? previous.portable === true
-        : typeof previous.library === 'string' &&
+        : Boolean(previous.temporary) === Boolean(temporary) &&
+            typeof previous.library === 'string' &&
             pathKey(previous.library) === pathKey(root),
       'Target belongs to another library or mode',
     );
@@ -156,8 +188,8 @@ function publish(
         );
     }
     check(
-      !portable || !previous.agent,
-      'Portable manifest cannot specify an agent',
+      !(portable || temporary) || !previous.agent,
+      'Only a distribution target can specify an agent',
     );
     if (configured && previous.agent && !agent)
       throw Error(
@@ -195,8 +227,14 @@ function publish(
     const actual = {};
     const wanted = Object.keys(next.files);
     for (const name of new Set([...wanted, ...Object.keys(known)])) {
+      const skillPath = temporary
+        ? name.startsWith('skills/')
+          ? name.slice(7)
+          : ''
+        : name;
       check(
-        /^(?:_assets\/)?[a-z0-9-]+-by-[a-z0-9-]+\/.+/.test(name) &&
+        ((temporary && name === 'AGENTS.md') ||
+          /^(?:_assets\/)?[a-z0-9-]+-by-[a-z0-9-]+\/.+/.test(skillPath)) &&
           !name.split('/').some((s) => !s || s === '.' || s === '..') &&
           !/[\\:]/.test(name),
         'Invalid manifest path',
@@ -218,7 +256,7 @@ function publish(
       const after = payload.get(join(stage, name)) ?? null;
       change(path, before, after);
     }
-    const block = agent || dryRun ? section(all, base) : '';
+
     if (agent) {
       agent = resolve(agent);
       safePath(dirname(agent), agent);
@@ -263,8 +301,10 @@ function publish(
 
     return {
       warnings,
+      temporary,
       id: [
         dryRun ? 'Preview only' : 'Applied',
+        ...(temporary ? ['Temporary output: ' + base] : []),
         ...plan.map((x) => (x.after ? 'write ' : 'remove ') + x.path),
         plan.length + ' changes',
         ...(dryRun ? [block] : []),

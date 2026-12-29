@@ -14,7 +14,7 @@ node src/cli.js --home .tmp/demo compile --out .tmp/demo/dist
 
 Open `.tmp/demo/dist/web-by-skillhub/SKILL.md`. It links to `guide-by-local/SKILL.md`. The warning about a generated category means you can supply your own introduction with `create web --type category`. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
 
-## Import and update
+## Choose the home directory
 
 Skill Installer uses one home directory for the library and agent paths. The first available setting wins.
 
@@ -22,7 +22,17 @@ Skill Installer uses one home directory for the library and agent paths. The fir
 2. `SKILL_INSTALLER_HOME` accepts an absolute directory. An empty value selects the default.
 3. The default is `~/.skill-installer`.
 
-For example, `--home E:/SkillData` selects `E:/SkillData/skills/` and `E:/SkillData/config.json`. To use an existing `./skills` directory, pass `--home .`. The default compile output remains `./dist` in the working directory.
+For example, `--home E:/SkillData` selects `E:/SkillData/skills/` and `E:/SkillData/config.json`. To use an existing `./skills` directory, pass `--home .`.
+
+## Choose the output
+
+Run `compile` to rebuild confirmed targets or `sync --dry-run` to preview the plan. The same destination rules apply after `add`, `update` and `remove` unless you pass `--no-publish`.
+
+- With no configured targets, the CLI prints a stable directory under the system temporary folder. It contains `skills/` and an `AGENTS.md` containing only the generated section. On Windows the default home uses `%TEMP%/skill-installer/default/`. Other homes use a short hash of the home path. On Unix the parent directory includes the user ID. Temporary output can be cleared by the operating system.
+- With targets, the CLI uses only the configured paths. An optional agent file must already exist. The CLI inserts or replaces its own section and preserves surrounding text. A missing file or pending target never redirects output to the temporary directory.
+- Use `compile --out <dir>` for a separate portable export with relative links and no agent file. This bypasses configured targets.
+
+## Import and update
 
 A library stores a folder per skill. Edit the source library and treat compiled files as generated output.
 

@@ -9,7 +9,6 @@ const cli = new Command()
   .showHelpAfterError('Run with --help for usage.')
   .exitOverride();
 
-import { resolve } from 'node:path';
 import { libraryRoot } from './home.js';
 import { scan, create, add, remove, validate } from './library.js';
 cli.option(
@@ -18,7 +17,7 @@ cli.option(
 );
 const root = () => libraryRoot(cli.opts().home);
 cli
-  .option('--no-publish', 'skip explicitly registered targets')
+  .option('--no-publish', 'skip automatic publication')
   .hook('postAction', (_, cmd) => {
     if (
       cli.opts().publish &&
@@ -31,7 +30,7 @@ cli
             'Library ' +
               root() +
               ' (' +
-              results.length +
+              results.filter((r) => !r.temporary).length +
               ' registered targets)',
           );
         for (const result of results) report(result);
@@ -50,11 +49,10 @@ cli
   });
 cli
   .command('sync')
-  .description('Rebuild registered targets')
+  .description('Rebuild configured targets or the temporary output')
   .option('--dry-run')
   .action((opts) => {
     const results = refresh(root(), opts);
-    if (!results.length) console.log('No registered targets');
     for (const result of results) report(result);
   });
 function options(command) {
@@ -150,12 +148,22 @@ cli
 import { compile } from './installer/index.js';
 cli
   .command('compile')
-  .description('Build a portable skill library')
-  .option('--out <dir>', 'managed output folder', 'dist')
+  .description('Build confirmed targets or the temporary output')
+  .option(
+    '--out <dir>',
+    'export portable skills to an explicit directory instead',
+  )
   .option('--toc <lines>', 'add contents above this line count', Number, 200)
-  .action((opts) =>
-    report(compile(root(), resolve(opts.out), { limit: opts.toc })),
-  );
+  .action((opts) => {
+    if (opts.out !== undefined)
+      report(compile(root(), opts.out, { limit: opts.toc }));
+    else
+      for (const result of refresh(root(), {
+        automatic: true,
+        limit: opts.toc,
+      }))
+        report(result);
+  });
 import { install, refresh } from './installer/index.js';
 cli
   .command('install <target>')
