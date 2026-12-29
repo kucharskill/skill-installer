@@ -1,7 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { basename, join } from 'node:path';
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+} from 'node:fs';
 import { fixture } from './fixture.js';
 import { merge } from '../src/installer/agents.js';
 import { rewrite } from '../src/compiler/markdown.js';
@@ -95,7 +101,6 @@ test('sync reads only the selected home and validates the target paths before pr
   run('create', 'isolated');
   assert.match(run('sync', '--dry-run'), /Temporary output/);
   assert.equal(sync().match(/Preview only/g).length, 2);
-  assert.match(run('--home', home, 'update'), /Pending target/);
   const preview = run(
     '--home',
     home,
@@ -151,7 +156,7 @@ test('unconfigured homes produce isolated temporary bundles with just the manage
   );
   assert.equal(readFileSync(agent, 'utf8'), block);
   writeFileSync(agent, 'unmanaged');
-  assert.throws(() => cmd('compile'), /edited file/);
+  assert.throws(() => cmd('compile'), /Unmanaged temporary/);
   assert.equal(readFileSync(agent, 'utf8'), 'unmanaged');
 });
 test('configured paths never create missing agent files or fall back to temp', (t) => {
@@ -164,7 +169,8 @@ test('configured paths never create missing agent files or fall back to temp', (
     join(dir, 'config.json'),
     JSON.stringify({ targets: [{ target, agent }] }),
   );
-  assert.match(run('compile'), /Pending target/);
+  assert.throws(() => run('compile'), /Missing agent file/);
+  assert.throws(() => run('update'), /Missing agent file/);
   assert.throws(() => run('sync', '--dry-run'), /Missing agent file/);
   assert.ok(!existsSync(agent) && !existsSync(temp) && !existsSync(target));
   for (const flag of ['--out', '--toc'])
@@ -181,4 +187,52 @@ test('temporary output does not retain disabled skills or fail on an empty libra
   );
   assert.match(run('remove', 'demo'), /0 changes/);
   assert.ok(!existsSync(join(dir, 'config.json')));
+});
+
+test('sync replaces and removes only tagged skill directories, including hidden ones', (t) => {
+  const { run } = fixture(t);
+  run('create', 'guide', '--category', 'web');
+  run('create', 'hidden', '--visible', 'false');
+  const bundle = run('compile').match(/Temporary output: (.+)/)[1];
+  assert.deepEqual(readdirSync(bundle).sort(), ['AGENTS.md', 'skills']);
+  const skills = join(bundle, 'skills'),
+    guide = join(skills, 'guide-by-local'),
+    assets = join(skills, '_assets');
+  const extra = join(guide, 'extra');
+  writeFileSync(extra, 'generated locally');
+  for (const [parent, name] of [
+    [skills, 'SKILL.md'],
+    [assets, 'index.md'],
+  ]) {
+    const dir = join(parent, 'other');
+    mkdirSync(dir);
+    writeFileSync(
+      join(dir, name),
+      '---\nmetadata: {skillhub-origin: other}\n---',
+    );
+  }
+  run('sync');
+  assert.ok(!existsSync(extra));
+  assert.match(run('compile'), /0 changes/);
+  run('remove', 'guide');
+  run('remove', 'hidden');
+  assert.deepEqual(readdirSync(skills).sort(), ['_assets', 'other']);
+  assert.deepEqual(readdirSync(assets), ['other']);
+  assert.ok(existsSync(join(assets, 'other', 'index.md')));
+  assert.ok(existsSync(join(skills, 'other', 'SKILL.md')));
+});
+
+test('removing the origin tag releases a folder even when its skill disappears', (t) => {
+  const { run } = fixture(t);
+  run('create', 'guide');
+  const bundle = run('compile').match(/Temporary output: (.+)/)[1];
+  const file = join(bundle, 'skills', 'guide-by-local', 'SKILL.md');
+  const text = readFileSync(file, 'utf8').replace(
+    'skillhub-origin: skill-installer',
+    'source: skillhub',
+  );
+  writeFileSync(file, text);
+  assert.throws(() => run('compile'), /Unmanaged folder/);
+  run('remove', 'guide');
+  assert.equal(readFileSync(file, 'utf8'), text);
 });

@@ -26,10 +26,10 @@ For example, `--home E:/SkillData` selects `E:/SkillData/skills/` and `E:/SkillD
 
 ## Choose the output
 
-Run `compile` to rebuild confirmed targets or `sync --dry-run` to preview the plan. The same destination rules apply after `add`, `update` and `remove` unless you pass `--no-publish`.
+Run `compile` to rebuild configured targets or `sync --dry-run` to preview the plan. The same destination rules apply after `add`, `update` and `remove` unless you pass `--no-publish`.
 
 - With no configured targets, the CLI prints a stable directory under the system temporary folder. It contains `skills/` and an `AGENTS.md` containing only the generated section. On Windows the default home uses `%TEMP%/skill-installer/default/` under the temporary directory seen by Node. Launchers can override `TEMP`, so use the printed path. Other homes use a short hash of the home path. On Unix the parent directory includes the user ID. Temporary output can be cleared by the operating system.
-- With targets, the CLI uses only the configured paths. An optional agent file must already exist. The CLI inserts or replaces its own section and preserves surrounding text. A missing file or pending target never redirects output to the temporary directory.
+- With targets, the CLI uses only the configured paths. An optional agent file must already exist. The CLI inserts or replaces its own section and preserves surrounding text. A missing file never redirects output to the temporary directory.
 - Generated skills use absolute paths. If you move a target, rebuild the skills for the new location.
 
 ## Import and update
@@ -79,7 +79,7 @@ Set `skillhub-visible: "false"` on XState if you want to reach it through the gu
 node src/cli.js --home .tmp/demo install .tmp/demo/preview --dry-run
 ```
 
-The preview shows the file plan and the proposed agent section. Add `--agent path/to/AGENTS.md` to check an existing Markdown file outside the library and target. Agent builds use absolute links. Review any imported instructions and scripts before enabling them.
+The preview shows the folder plan and the proposed agent section. Add `--agent path/to/AGENTS.md` to check an existing Markdown file outside the library and target. Agent builds use absolute links. Review any imported instructions and scripts before enabling them.
 
 Omitting `--dry-run` writes to the selected target. Add `--register` to remember it for future `add`, `update` and `remove` commands. Keep the home directory's `config.json` private. It stores only absolute paths. Each target has its own optional agent file.
 
@@ -92,4 +92,6 @@ Omitting `--dry-run` writes to the selected target. Add `--register` to remember
 }
 ```
 
-Registration writes this file. For a manually added target, run `sync --dry-run` to preview it, then `sync` to enable automatic updates. Removing an entry stops future synchronization and leaves existing copies and instructions in place. Existing agent file assignments are protected against accidental changes. Use `--no-publish` to skip automatic writes for a command. After editing the library by hand, run `sync --dry-run` to preview all registered targets and `sync` to apply the plan. If a target conflicts with local edits, preserve those files before retrying sync.
+You can also edit this file directly. The next sync, compile or automatic publication uses the paths immediately. Removing or changing a path leaves the old copies and instructions in place. Use `sync --dry-run` to preview changes.
+
+Skill Installer manages entire folders marked with `metadata.skillhub-origin: skill-installer` in `<id>/SKILL.md` or `_assets/<id>/index.md`. A rebuild replaces changed folders and removes obsolete ones, including local edits and extra files inside them. Keep your changes in the library. Unmarked folders stay untouched. A name collision stops the build for that target. Use a separate target for each library.

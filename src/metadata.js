@@ -16,7 +16,7 @@ export function slug(value) {
   return value;
 }
 
-export function parse(text, overrides = {}) {
+export function frontmatter(text) {
   const match = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(\r?\n|$)/m.exec(
     text,
   );
@@ -31,6 +31,11 @@ export function parse(text, overrides = {}) {
     !doc.has('metadata') || isMap(doc.get('metadata')),
     'Expected a metadata mapping',
   );
+  return { doc, body };
+}
+
+export function parse(text, overrides = {}) {
+  const { doc, body } = frontmatter(text);
   if (overrides.hash && doc.has('metadata'))
     for (const key of [
       'ref',

@@ -60,5 +60,6 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
   assert.equal(readFileSync(file, 'utf8'), text);
   assert.equal(readFileSync(source, 'utf8'), before);
   appendFileSync(file, 'edited');
-  assert.throws(() => run('compile'), /edited file/);
+  run('compile');
+  assert.equal(readFileSync(file, 'utf8'), text);
 });

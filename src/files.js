@@ -78,10 +78,10 @@ export function move(from, to) {
 export function replaceDir(dest, build, replace = false) {
   safePath(dirname(dest), dest);
   mkdirSync(dirname(dest), { recursive: true });
-  const stage = mkdtempSync(join(dirname(dest), '.stage-'));
+  const stage = build ? mkdtempSync(join(dirname(dest), '.stage-')) : null;
   const backup = join(dirname(dest), '.previous-' + randomUUID());
   try {
-    build(stage);
+    if (stage) build(stage);
     if (existsSync(dest)) {
       check(
         replace && lstatSync(dest).isDirectory(),
@@ -90,13 +90,19 @@ export function replaceDir(dest, build, replace = false) {
       move(dest, backup);
     }
     try {
-      move(stage, dest);
+      if (stage) move(stage, dest);
     } catch (error) {
       if (existsSync(backup)) move(backup, dest);
       throw error;
     }
-    if (existsSync(backup)) rmSync(backup, { recursive: true });
+    if (existsSync(backup)) {
+      try {
+        rmSync(backup, { recursive: true, maxRetries: 3 });
+      } catch (error) {
+        console.warn('Could not clean up ' + backup + ': ' + error.message);
+      }
+    }
   } finally {
-    rmSync(stage, { recursive: true, force: true });
+    if (stage) rmSync(stage, { recursive: true, force: true });
   }
 }

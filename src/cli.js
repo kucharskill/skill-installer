@@ -24,7 +24,7 @@ cli
       ['add', 'remove', 'update'].includes(cmd.name())
     ) {
       try {
-        const results = refresh(root(), { automatic: true });
+        const results = refresh(root());
         if (cmd.name() === 'add')
           console.log(
             'Library ' +
@@ -147,9 +147,9 @@ cli
 
 cli
   .command('compile')
-  .description('Build confirmed targets or the temporary output')
+  .description('Build configured targets or the temporary output')
   .action(() => {
-    for (const result of refresh(root(), { automatic: true })) report(result);
+    for (const result of refresh(root())) report(result);
   });
 import { install, refresh } from './installer/index.js';
 cli

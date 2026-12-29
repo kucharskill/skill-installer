@@ -37,27 +37,25 @@ test('simulate target writes, repeated sync and rollback entirely in memory', (t
   assert.deepEqual(disk, before);
 });
 
-test('interrupted write resumes only with known contents', (t) => {
+test('a configured target immediately follows the current agent path', (t) => {
   const { root, dir, run } = fixture(t);
   run('create', 'demo');
-  const target = join(dir, 'virtual');
-  let disk = new Map(),
-    interrupted;
+  const target = join(dir, 'target'),
+    agent = join(dir, 'first.md'),
+    next = join(dir, 'second.md');
+  const disk = new Map([
+    [agent, Buffer.from('first')],
+    [next, Buffer.from('second')],
+  ]);
   const io = {
     readCurrent: (p) => disk.get(p) ?? null,
-    write(p, v) {
-      disk.set(p, v);
-      if (p.endsWith('SKILL.md')) interrupted = new Map(disk);
-    },
+    write: (p, data) => disk.set(p, data),
   };
-  const sync = () => install(root, target, {}, io);
-  sync();
-  disk = interrupted;
-  assert.match(sync().id, /1 changes/);
-  assert.match(sync().id, /0 changes/);
-  disk.set(
-    join(target, 'demo-by-local', 'SKILL.md'),
-    Buffer.from('local edits'),
-  );
-  assert.throws(sync, /edited/);
+  const sync = (agent) => install(root, target, { register: true, agent }, io);
+  sync(agent);
+  const original = disk.get(agent);
+  assert.match(sync(next).id, /2 changes/);
+  assert.equal(disk.get(agent), original);
+  assert.match(disk.get(next).toString(), /demo-by-local/);
+  assert.match(sync(next).id, /0 changes/);
 });
