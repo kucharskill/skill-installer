@@ -51,7 +51,13 @@ function git(source, dir, ref) {
   const run = (args) =>
     execFileSync(
       'git',
-      ['-c', 'core.hooksPath=' + join(dir, 'no-hooks'), ...args],
+      [
+        '-c',
+        'core.autocrlf=false',
+        '-c',
+        'core.hooksPath=' + join(dir, 'no-hooks'),
+        ...args,
+      ],
       {
         encoding: 'utf8',
         timeout: 90000,
@@ -141,6 +147,20 @@ export async function withSources(root, fn) {
         source = 'github:' + source.slice(19).replace(/\/$/, '');
       if (source.startsWith('github:'))
         source = source.toLowerCase().replace(/\.git$/, '');
+      const github =
+        /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(tree|blob)\/([^/]+)\/?(.*)$/.exec(
+          source,
+        );
+      if (github) {
+        source = 'github:' + github[1].toLowerCase();
+        opts = {
+          ...opts,
+          ref: opts.ref || github[3],
+          path:
+            opts.path ||
+            decodeURIComponent(github[4]).replace(/(^|\/)SKILL\.md$/, ''),
+        };
+      }
       const key = JSON.stringify([source, opts.ref]);
       if (!cache.has(key))
         cache.set(

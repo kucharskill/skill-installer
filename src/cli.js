@@ -60,14 +60,19 @@ cli
       const items = scan(root());
       for (const item of id ? [find(items, id)] : items) {
         if (!item.meta.source) continue;
-        const d = await load(item.meta.source, item.meta);
-        if (
-          d.options.sha256 === item.meta.sha256 &&
-          d.options.revision === item.meta.revision &&
-          d.options.version === item.meta.version
-        )
-          console.log(item.id + ' unchanged');
-        else report(add(root(), d.path, d.options, item));
+        try {
+          const d = await load(item.meta.source, item.meta);
+          if (
+            d.options.sha256 === item.meta.sha256 &&
+            d.options.revision === item.meta.revision &&
+            d.options.version === item.meta.version
+          )
+            console.log(item.id + ' unchanged');
+          else report(add(root(), d.path, d.options, item));
+        } catch (error) {
+          console.error(item.id + ': ' + error.message);
+          process.exitCode = 1;
+        }
       }
     }),
   );
@@ -97,6 +102,15 @@ cli
   .description('Move an unreferenced skill to .removed')
   .action((id) => console.log(remove(root(), id)));
 
+import { compile } from './compiler/index.js';
+cli
+  .command('compile')
+  .description('Build a portable skill library')
+  .option('--out <dir>', 'managed output folder', 'dist')
+  .option('--toc <lines>', 'add contents above this line count', Number, 200)
+  .action((opts) =>
+    report(compile(root(), resolve(opts.out), { limit: opts.toc })),
+  );
 try {
   if (process.argv.length === 2) cli.outputHelp();
   else await cli.parseAsync();

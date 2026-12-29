@@ -31,14 +31,14 @@ export function safePath(root, path) {
   return dest;
 }
 
-export function files(root, dir = root) {
+export function files(root, dir = root, all = false) {
   return readdirSync(dir)
     .sort()
     .flatMap((name) => {
-      if (name === '.git' || name === 'node_modules') return [];
+      if (!all && (name === '.git' || name === 'node_modules')) return [];
       const file = join(dir, name);
       const stat = lstatSync(file);
-      if (stat.isDirectory()) return files(root, file);
+      if (stat.isDirectory()) return files(root, file, all);
       check(stat.isFile(), 'Unsupported link or special file: ' + file);
       return [relative(root, file)];
     });

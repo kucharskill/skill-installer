@@ -152,7 +152,7 @@ function snapshot(dir) {
   return hash(
     JSON.stringify([
       render(item),
-      files(dir)
+      files(dir, dir, true)
         .filter((p) => p !== 'SKILL.md')
         .map((p) => [
           p.replaceAll('\\', '/'),

@@ -8,7 +8,7 @@ export async function registry(source, json) {
     check(spec.registry && spec.name, 'Expected npm:package[@version]');
     const data = await json('https://registry.npmjs.org/' + spec.escapedName);
     const version =
-      data['dist-tags']?.[spec.rawSpec] ??
+      data['dist-tags']?.[spec.rawSpec === '*' ? 'latest' : spec.rawSpec] ??
       semver.maxSatisfying(Object.keys(data.versions), spec.rawSpec);
     const dist = data.versions[version]?.dist;
     check(
