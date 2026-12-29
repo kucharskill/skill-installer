@@ -1,0 +1,93 @@
+import { parseDocument, isMap } from 'yaml';
+
+export function check(value, message) {
+  if (!value) throw new Error(message);
+}
+
+export function slug(value) {
+  check(
+    typeof value === 'string' &&
+      /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) &&
+      value.length <= 64 &&
+      !/^(con|prn|aux|nul|com\d|lpt\d)$/.test(value),
+    'Invalid name: ' + value,
+  );
+  return value;
+}
+
+export function parse(text, overrides = {}) {
+  const match = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)^---[ \t]*(\r?\n|$)/m.exec(
+    text,
+  );
+  check(match?.index === 0, 'Expected YAML frontmatter in SKILL.md');
+  const doc = parseDocument(match[1]);
+  check(
+    !doc.errors.length && isMap(doc.contents),
+    'Invalid YAML: ' + doc.errors.join(', '),
+  );
+  const body = text.slice(match[0].length);
+  check(
+    !doc.has('metadata') || isMap(doc.get('metadata')),
+    'Expected a metadata mapping',
+  );
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value !== undefined)
+      doc.setIn(['metadata', 'skillhub-' + key], String(value));
+  }
+  const { name, description, metadata = {} } = doc.toJS();
+  check(typeof name === 'string' && name.trim(), 'Missing skill name');
+  check(
+    typeof description === 'string' && description.trim(),
+    'Missing description for ' + name,
+  );
+  const meta = Object.fromEntries(
+    Object.entries(metadata)
+      .filter(([k]) => k.startsWith('skillhub-'))
+      .map(([k, v]) => [k.slice(9), v]),
+  );
+  const list = (key) => [
+    ...new Set(
+      String(meta[key] ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map(slug),
+    ),
+  ];
+  const flag = (key) => {
+    const value = String(meta[key] ?? true);
+    check(['true', 'false'].includes(value), 'Invalid ' + key + ' for ' + name);
+    return value === 'true';
+  };
+  const id = slug(slug(meta.name ?? name) + '-by-' + slug(meta.author));
+  const priority = meta.priority ?? 'medium';
+  check(
+    ['mandatory', 'high', 'medium', 'low'].includes(priority),
+    'Invalid priority for ' + id,
+  );
+  for (const key of ['description', 'title']) {
+    if (key in meta)
+      check(
+        typeof meta[key] === 'string' && meta[key].trim(),
+        'Invalid ' + key,
+      );
+  }
+  return {
+    id,
+    name,
+    description: meta.description ?? description,
+    meta,
+    priority,
+    doc,
+    body,
+    enabled: flag('enabled'),
+    visible: flag('visible'),
+    categories: list('category'),
+    children: list('children'),
+    related: list('related'),
+  };
+}
+
+export function render({ doc, body }) {
+  return '---\n' + doc.toString({ lineWidth: 0 }) + '---\n' + body;
+}

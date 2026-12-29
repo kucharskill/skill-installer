@@ -14,12 +14,15 @@ function run(t, ...args) {
   mkdirSync(tmp, { recursive: true });
   const cwd = mkdtempSync(join(tmp, 'cli próba '));
   t.after(() => rmdirSync(cwd));
-  const result = spawnSync(process.execPath, [bin, ...args], { cwd, encoding: 'utf8' });
+  const result = spawnSync(process.execPath, [bin, ...args], {
+    cwd,
+    encoding: 'utf8',
+  });
   assert.ifError(result.error);
   return result;
 }
 
-test('help works outside the repository working directory', t => {
+test('help works outside the repository working directory', (t) => {
   for (const args of [[], ['--help']]) {
     const { status, stdout, stderr } = run(t, ...args);
     assert.equal(status, 0, stderr);
@@ -28,13 +31,13 @@ test('help works outside the repository working directory', t => {
   }
 });
 
-test('version matches package metadata', t => {
+test('version matches package metadata', (t) => {
   const { status, stdout, stderr } = run(t, '--version');
   assert.equal(status, 0, stderr);
   assert.equal(stdout.trim(), pkg.version);
 });
 
-test('usage errors go to stderr with exit code 2', t => {
+test('usage errors go to stderr with exit code 2', (t) => {
   for (const arg of ['unknown-command', '--unknown-option']) {
     const { status, stdout, stderr } = run(t, arg);
     assert.equal(status, 2, stderr);
