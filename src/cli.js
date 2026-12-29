@@ -9,27 +9,14 @@ const cli = new Command()
   .showHelpAfterError('Run with --help for usage.')
   .exitOverride();
 
-import { homedir } from 'node:os';
-import { isAbsolute, resolve, parse } from 'node:path';
+import { resolve } from 'node:path';
+import { libraryRoot } from './home.js';
 import { scan, create, add, remove, validate } from './library.js';
 cli.option(
-  '--library <dir>',
-  'override the source library (default: SKILL_INSTALLER_HOME/skills or ~/.skill-installer/skills)',
+  '--home <dir>',
+  'base directory for skills/ and config.json (default: SKILL_INSTALLER_HOME or ~/.skill-installer)',
 );
-function root() {
-  const { library } = cli.opts();
-  if (library !== undefined) return resolve(library);
-  const home = process.env.SKILL_INSTALLER_HOME?.trim();
-  if (!home) return resolve(homedir(), '.skill-installer', 'skills');
-  if (
-    !isAbsolute(home) ||
-    (process.platform === 'win32' && parse(home).root.length === 1)
-  )
-    throw Error(
-      'Set SKILL_INSTALLER_HOME to an absolute directory or use --library.',
-    );
-  return resolve(home, 'skills');
-}
+const root = () => libraryRoot(cli.opts().home);
 cli
   .option('--no-publish', 'skip explicitly registered targets')
   .hook('postAction', (_, cmd) => {
@@ -38,7 +25,7 @@ cli
       ['add', 'remove', 'update'].includes(cmd.name())
     ) {
       try {
-        const results = refresh(root());
+        const results = refresh(root(), { automatic: true });
         if (cmd.name() === 'add')
           console.log(
             'Library ' +
@@ -66,7 +53,7 @@ cli
   .description('Rebuild registered targets')
   .option('--dry-run')
   .action((opts) => {
-    const results = refresh(root(), opts.dryRun);
+    const results = refresh(root(), opts);
     if (!results.length) console.log('No registered targets');
     for (const result of results) report(result);
   });

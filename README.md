@@ -7,23 +7,29 @@ Build a portable collection of agent skills from local folders, repositories and
 This is a private preview. Use Node.js 22.12 or later and the project's existing dependencies. Run these commands from the project directory with a fresh `.tmp/demo` folder.
 
 ```sh
-node src/cli.js --library .tmp/demo/skills create guide --category web --description "Review a web application."
-node src/cli.js --library .tmp/demo/skills validate
-node src/cli.js --library .tmp/demo/skills compile --out .tmp/demo/dist
+node src/cli.js --home .tmp/demo create guide --category web --description "Review a web application."
+node src/cli.js --home .tmp/demo validate
+node src/cli.js --home .tmp/demo compile --out .tmp/demo/dist
 ```
 
 Open `.tmp/demo/dist/web-by-skillhub/SKILL.md`. It links to `guide-by-local/SKILL.md`. The warning about a generated category means you can supply your own introduction with `create web --type category`. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
 
 ## Import and update
 
-The default library is `~/.skill-installer/skills` across projects. Set `SKILL_INSTALLER_HOME` to an absolute base directory to relocate it. For example, `SKILL_INSTALLER_HOME=E:\SkillData` selects `E:\SkillData\skills`. An empty value uses the default. The `--library` option takes precedence and points directly to a library. To keep using a previous project library, pass `--library ./skills` from that project. Existing libraries stay in place. The default compile output remains `./dist` in the working directory.
+Skill Installer uses one home directory for the library and agent paths. The first available setting wins.
+
+1. `--home <dir>` accepts an absolute path or a path relative to the current directory.
+2. `SKILL_INSTALLER_HOME` accepts an absolute directory. An empty value selects the default.
+3. The default is `~/.skill-installer`.
+
+For example, `--home E:/SkillData` selects `E:/SkillData/skills/` and `E:/SkillData/config.json`. To use an existing `./skills` directory, pass `--home .`. The default compile output remains `./dist` in the working directory.
 
 A library stores a folder per skill. Edit the source library and treat compiled files as generated output.
 
 ```sh
-node src/cli.js --library .tmp/demo/skills add https://github.com/statelyai/skills/tree/main/skills/xstate-v5 --category web
-node src/cli.js --library .tmp/demo/skills list
-node src/cli.js --library .tmp/demo/skills update xstate-v5
+node src/cli.js --home .tmp/demo add https://github.com/statelyai/skills/tree/main/skills/xstate-v5 --category web
+node src/cli.js --home .tmp/demo list
+node src/cli.js --home .tmp/demo update xstate-v5
 ```
 
 Git imports require Git on PATH. The example downloads the repository and copies the selected folder with its resources. Use a public repository URL with `--ref feature/example --main skills/demo/SKILL.md` for a branch containing a slash. A direct HTTP link to a raw `SKILL.md` downloads only that file.
@@ -60,9 +66,20 @@ Set `skillhub-visible: "false"` on XState if you want to reach it through the gu
 ## Preview an agent directory
 
 ```sh
-node src/cli.js --library .tmp/demo/skills install .tmp/demo/preview --dry-run
+node src/cli.js --home .tmp/demo install .tmp/demo/preview --dry-run
 ```
 
 The preview shows the file plan and the proposed agent section. Add `--agent path/to/AGENTS.md` to check an existing Markdown file outside the library and target. Agent builds use absolute links. Review any imported instructions and scripts before enabling them.
 
-Omitting `--dry-run` writes to the selected target. Add `--register` to remember it for future `add`, `update` and `remove` commands. Keep the local target registry beside the library private. Use `--no-publish` to skip automatic writes for a command. After editing the library by hand, run `sync --dry-run` to preview all registered targets and `sync` to apply the plan. If a target conflicts with local edits, preserve those files before retrying sync.
+Omitting `--dry-run` writes to the selected target. Add `--register` to remember it for future `add`, `update` and `remove` commands. Keep the home directory's `config.json` private. It stores only absolute paths. Each target has its own optional agent file.
+
+```json
+{
+  "targets": [
+    { "target": "E:/Agent/skills", "agent": "E:/Agent/AGENTS.md" },
+    { "target": "E:/Other/skills" }
+  ]
+}
+```
+
+Registration writes this file. For a manually added target, run `sync --dry-run` to preview it, then `sync` to enable automatic updates. Removing an entry stops future synchronization and leaves existing copies and instructions in place. Existing agent file assignments are protected against accidental changes. Use `--no-publish` to skip automatic writes for a command. After editing the library by hand, run `sync --dry-run` to preview all registered targets and `sync` to apply the plan. If a target conflicts with local edits, preserve those files before retrying sync.

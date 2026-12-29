@@ -79,3 +79,40 @@ test('parent before child, unique discovery via category, strict validation', (t
   assert.match(text, /web-by-local/);
   run('validate');
 });
+
+test('sync reads only the selected home and validates the target paths before preview', (t) => {
+  const { dir, run } = fixture(t);
+  const home = join(dir, 'second home'),
+    config = join(home, 'config.json'),
+    agent = join(dir, 'AGENTS.md'),
+    target = join(dir, 'preview');
+  run('--home', home, 'create', 'demo');
+  writeFileSync(agent, 'original');
+  const save = (targets) =>
+    writeFileSync(config, '\ufeff' + JSON.stringify({ targets }));
+  save([{ target, agent }, { target: join(dir, 'other') }]);
+  const sync = () => run('--home', home, 'sync', '--dry-run');
+  assert.equal(run('sync', '--dry-run'), 'No registered targets');
+  assert.equal(sync().match(/Preview only/g).length, 2);
+  assert.match(run('--home', home, 'update'), /Pending target/);
+  const preview = run(
+    '--home',
+    home,
+    'install',
+    target,
+    '--register',
+    '--dry-run',
+  );
+  assert.ok(preview.includes('write ' + agent));
+  assert.equal(readFileSync(agent, 'utf8'), 'original');
+  assert.ok(!existsSync(target));
+  save([
+    { target, agent },
+    { target: join(dir, 'other'), agent },
+  ]);
+  assert.throws(sync, /Duplicate agent/);
+  save([{ target }, { target: target + '/.' }]);
+  assert.throws(sync, /Duplicate target/);
+  save([{ target: 'relative' }]);
+  assert.throws(sync, /absolute/);
+});

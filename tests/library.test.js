@@ -7,11 +7,11 @@ import { fixture } from './fixture.js';
 test('create, preserve upstream resources and guard references', (t) => {
   const { run, dir, root } = fixture(t);
   const source = join(dir, 'upstream');
-  run('create', 'demo', '--author', 'alice', '--library', source);
-  const file = join(source, 'demo', 'SKILL.md');
+  run('create', 'demo', '--author', 'alice', '--home', source);
+  const file = join(source, 'skills', 'demo', 'SKILL.md');
   const before = readFileSync(file, 'utf8') + 'Hello\r\n';
   writeFileSync(file, before);
-  writeFileSync(join(source, 'demo', 'asset.txt'), 'ok');
+  writeFileSync(join(source, 'skills', 'demo', 'asset.txt'), 'ok');
   run('add', file, '--author', 'bob', '--visible', 'false');
   assert.equal(readFileSync(file, 'utf8'), before);
   assert.ok(

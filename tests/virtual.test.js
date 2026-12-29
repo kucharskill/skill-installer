@@ -20,6 +20,9 @@ test('simulate target writes, repeated sync and rollback entirely in memory', (t
   };
   const simulate = () => install(root, target, { agent, register: true }, io);
   simulate();
+  assert.deepEqual(JSON.parse(disk.get(join(dir, 'config.json'))), {
+    targets: [{ target, agent }],
+  });
   assert.match(simulate().id, /0 changes/);
   assert.equal(existsSync(target), false);
   assert.equal(existsSync(agent), false);

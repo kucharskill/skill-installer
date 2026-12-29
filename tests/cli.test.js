@@ -80,7 +80,14 @@ test('library precedence and user defaults are independent of the working direct
   assert.match(invoke(dir, 'list'), /custom-by-local/);
   env.SKILL_INSTALLER_HOME = 'relative';
   assert.throws(() => invoke(dir, 'list'), /absolute directory/);
-  invoke(dir, '--library', 'standalone', 'create', 'direct');
-  assert.ok(existsSync(join(dir, 'standalone', 'direct', 'SKILL.md')));
+  assert.throws(() => invoke(dir, '--home', '', 'list'), /non-empty/);
+  assert.throws(
+    () => invoke(dir, '--library', 'standalone', 'list'),
+    /unknown option/,
+  );
+  invoke(dir, '--home', 'standalone', 'create', 'direct');
+  assert.ok(
+    existsSync(join(dir, 'standalone', 'skills', 'direct', 'SKILL.md')),
+  );
   assert.ok(!existsSync(join(other, 'skills')));
 });

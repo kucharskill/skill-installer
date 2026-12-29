@@ -6,7 +6,8 @@ import {
   rmSync,
   lstatSync,
 } from 'node:fs';
-import { join, resolve, dirname, basename } from 'node:path';
+import { readConfig, validateTargets, pathKey } from '../home.js';
+import { join, resolve, dirname } from 'node:path';
 import atomic from 'write-file-atomic';
 import { scan } from '../library.js';
 import { files, inventory, hash, inside, safePath } from '../files.js';
@@ -16,8 +17,6 @@ import { build } from '../compiler/index.js';
 import { section, merge } from './agents.js';
 
 const manifestName = '.skill-installer-manifest.json';
-const registryPath = (root) =>
-  safePath(dirname(root), '.' + basename(root) + '.skill-targets.json');
 function read(path) {
   const stat = lstatSync(path, { throwIfNoEntry: false });
   if (!stat) return null;
@@ -60,19 +59,20 @@ export function apply(plan, { readCurrent = read, write = save } = {}) {
     throw error;
   }
 }
-export function refresh(root, dryRun = false) {
-  const registry = registryPath(root);
-  if (!existsSync(registry)) return [];
+export function refresh(root, { dryRun = false, automatic = false } = {}) {
+  const { targets } = readConfig(root, read);
+  if (!targets.length) return [];
   const errors = [];
   const items = scan(root);
-  const results = JSON.parse(read(registry)).map(({ target, agent }) => {
+  const results = targets.map(({ target, agent }) => {
     try {
-      const manifest = JSON.parse(read(safePath(target, manifestName)));
-      check(
-        manifest && manifest.library === root && manifest.agent === agent,
-        'Target registration mismatch: ' + target,
-      );
-      return publish(root, target, { agent, dryRun, items });
+      return publish(root, target, {
+        agent,
+        dryRun,
+        items,
+        automatic,
+        configured: true,
+      });
     } catch (error) {
       errors.push(target + ': ' + error.message);
     }
@@ -90,11 +90,25 @@ export function install(root, target, options = {}, io) {
 function publish(
   root,
   target,
-  { agent, dryRun, register, limit = 200, portable, items } = {},
+  {
+    agent,
+    dryRun,
+    register,
+    limit = 200,
+    portable,
+    items,
+    automatic,
+    configured,
+  } = {},
   io = {},
 ) {
   const readTarget = io.readCurrent ?? read;
   const base = resolve(target);
+  const config = register ? readConfig(root, readTarget) : undefined;
+  const index = config?.targets.findIndex(
+    (t) => pathKey(t.target) === pathKey(base),
+  );
+  if (register) agent ??= config.targets[index]?.agent;
   safePath(base, '.');
   check(
     !inside(root, base) && !inside(base, root),
@@ -119,9 +133,20 @@ function publish(
     const owner = portable ? { portable: true } : { library: root };
     const previous = old ? JSON.parse(old) : { ...owner, files: {} };
     check(
-      portable ? previous.portable === true : previous.library === root,
+      portable
+        ? previous.portable === true
+        : typeof previous.library === 'string' &&
+            pathKey(previous.library) === pathKey(root),
       'Target belongs to another library or mode',
     );
+    if (automatic && (!old || (agent && !previous.agent)))
+      return {
+        id:
+          'Pending target ' +
+          base +
+          '. Preview with sync --dry-run, then run sync.',
+        warnings: [],
+      };
     const known = { ...previous.files, ...previous.pending };
     if (portable && existsSync(base)) {
       for (const name of files(base, base, true))
@@ -134,9 +159,16 @@ function publish(
       !portable || !previous.agent,
       'Portable manifest cannot specify an agent',
     );
+    if (configured && previous.agent && !agent)
+      throw Error(
+        'Registered agent path missing from config.json for ' +
+          base +
+          '. Restore ' +
+          previous.agent,
+      );
     if (previous.agent) {
       check(
-        !agent || resolve(agent) === previous.agent,
+        !agent || pathKey(agent) === pathKey(previous.agent),
         'Agent file differs from previous target',
       );
       agent = previous.agent;
@@ -200,17 +232,9 @@ function publish(
     }
 
     if (register) {
-      const path = registryPath(root);
-      const before = readTarget(path);
-      const registry = before ? JSON.parse(before) : [];
-      change(
-        path,
-        before,
-        json([
-          ...registry.filter((x) => x.target !== base),
-          { target: base, agent },
-        ]),
-      );
+      const { path, before, targets } = config;
+      targets[index < 0 ? targets.length : index] = { target: base, agent };
+      change(path, before, json({ targets: validateTargets(targets, path) }));
     }
     const output = json(next);
     const operations = [...plan];
