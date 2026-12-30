@@ -1,3 +1,4 @@
+import { locationRows } from './tree.js';
 import { tags } from './tags.js';
 
 const consent = `For agents
@@ -6,7 +7,12 @@ const consent = `For agents
   sections, category and parent listings, hidden files and global rules.
   Compare --installed-skills with the proposed changes and wait for approval.`;
 
-const imports = `Imported skills (skillhub-source)
+const independent = `Independent skills (create, no skillhub-source)
+  Edit the content, YAML, scripts and other library files directly.
+  Keep name and description. Run compile after edits. Even update --force
+  leaves independent content intact.`;
+
+const imports = `Imported skills (add, with skillhub-source)
   Do not manually edit imported content, author YAML, scripts or other files
   in the library. Only edit local skillhub-* settings under metadata.
   Leave source, main, hash and updated-at to the CLI. Make content changes
@@ -88,13 +94,22 @@ function reference(helper) {
   return lines.join('\n');
 }
 
-export function commandHelp(cli) {
+export function commandHelp(cli, root) {
+  const paths = () => {
+    try {
+      return '\n' + locationRows(root()).join('\n');
+    } catch (error) {
+      return '\nCannot show configured paths: ' + error.message;
+    }
+  };
+  cli.addHelpText('after', paths);
   cli.addHelpText(
     'after',
     () =>
       '\n' +
       [
         consent,
+        independent,
         imports,
         editing,
         reference(cli.createHelp()),
@@ -104,10 +119,13 @@ export function commandHelp(cli) {
       ].join('\n\n'),
   );
   for (const command of cli.commands) {
+    command.addHelpText('after', paths);
     if (
       ['create', 'add', 'update', 'remove', 'install'].includes(command.name())
     )
       command.addHelpText('after', '\n' + consent);
+    if (['create', 'update'].includes(command.name()))
+      command.addHelpText('after', '\n' + independent);
     if (['add', 'update'].includes(command.name()))
       command.addHelpText('after', '\n' + imports);
     command.addHelpText(

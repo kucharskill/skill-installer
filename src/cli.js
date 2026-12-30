@@ -214,7 +214,7 @@ cli.allowExcessArguments().action(({ installedSkills: show }) => {
   if (show) report(installedSkills(root()));
   else cli.help();
 });
-commandHelp(cli);
+commandHelp(cli, root);
 try {
   if (process.argv.length === 2) cli.outputHelp();
   else await cli.parseAsync();

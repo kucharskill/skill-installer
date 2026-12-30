@@ -31,11 +31,52 @@ test('help follows parser tags and command options and explains manual edits', (
   assert.match(help, /skillhub-origin/);
   assert.match(help, /manual edits/);
   assert.match(help, /discuss the visibility impact/);
+  for (const text of [help, create, run('update', '--help')]) {
+    assert.match(text, /Independent skills \(create, no skillhub-source\)/);
+    assert.match(text, /Edit the content, YAML, scripts/);
+  }
   for (const text of [help, add, run('update', '--help')]) {
     assert.match(text, /Do not manually edit imported content/);
     assert.match(text, /Only edit local skillhub-\* settings/);
   }
   assert.doesNotMatch(run('remove', '--help'), /--confirm/);
+});
+
+test('help reports the selected home and registered paths without publishing', (t) => {
+  const { dir, root, run } = fixture(t);
+  const help = run('--help');
+  assert.ok(help.includes('HOME: ' + dir));
+  assert.ok(help.includes('Library: ' + root));
+  assert.ok(
+    help.includes(
+      'No registered targets. TEMP: ' + temporaryOutput(root, true),
+    ),
+  );
+  const home = join(dir, 'custom home');
+  mkdirSync(home);
+  const config = join(home, 'config.json');
+  const target = join(dir, 'target'),
+    agent = join(dir, 'CLAUDE.md');
+  writeFileSync(
+    config,
+    JSON.stringify({
+      targets: [{ target, agent }, { target: join(dir, 'other') }],
+    }),
+  );
+  for (const args of [['--help'], ['install', '--help']]) {
+    const text = run('--home', home, ...args);
+    assert.ok(text.includes('Library: ' + join(home, 'skills')));
+    assert.ok(text.includes('Target: ' + target));
+    assert.ok(text.includes('Agent: ' + agent));
+    assert.match(text, /no agent file/);
+    assert.doesNotMatch(text, /No registered targets/);
+  }
+  assert.ok(!existsSync(target) && !existsSync(agent) && !existsSync(root));
+  writeFileSync(config, '{');
+  assert.match(
+    run('--home', home, '--help'),
+    /Invalid JSON[\s\S]*How visibility works/,
+  );
 });
 
 test('tree uses the agent placement and native description rules without publishing', (t) => {

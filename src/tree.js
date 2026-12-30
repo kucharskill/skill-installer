@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path';
 import { catalog, nativeDescription } from './compiler/catalog.js';
 import { agentGroups } from './installer/agents.js';
 import { configuredTargets } from './installer/index.js';
@@ -23,20 +24,32 @@ function placements(all) {
   return notes;
 }
 
+export function locationRows(root) {
+  const home = dirname(root);
+  const rows = [
+    'HOME: ' + home,
+    'Library: ' + root,
+    'Config: ' + join(home, 'config.json'),
+    'Planned output (not a check of files on disk)',
+  ];
+  const targets = configuredTargets(root);
+  if (!targets.length)
+    rows.push(
+      'No registered targets. TEMP: ' +
+        temporaryOutput(root, true) +
+        ' (skills + AGENTS.md)',
+    );
+  for (const { target, agent } of targets)
+    rows.push('Target: ' + target, '  Agent: ' + (agent || 'no agent file'));
+  return rows;
+}
+
 export function installedSkills(root) {
   const items = scan(root, { optional: true });
   const warnings = validate(items, false);
   const all = catalog(items);
   const notes = placements(all);
-  const targets = configuredTargets(root);
-  const rows = [
-    'Library: ' + root,
-    'Planned output (not a check of files on disk)',
-  ];
-  if (!targets.length)
-    rows.push('TEMP: ' + temporaryOutput(root, true) + ' (skills + AGENTS.md)');
-  for (const { target, agent } of targets)
-    rows.push(target + ' -> ' + (agent || 'no agent file'));
+  const rows = locationRows(root);
   rows.push(
     'Section = direct entry. Includes = name only. Both require an agent file.',
     'Description of = name in a native skill description. Hidden = linked file only.',
