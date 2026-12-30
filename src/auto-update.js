@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createConnection } from 'node:net';
 import { dirname, join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { logStatus } from './update-log.js';
 import { lstatSync, readFileSync, mkdirSync, unlinkSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import atomic from 'write-file-atomic';
@@ -90,18 +90,14 @@ export async function autoUpdate(root, mode, registry = registration) {
   const value = '"' + exe + '" ' + id;
   const enabled = registry(name, value);
   const running = await signal(id);
-  const temp = process.env.LOCALAPPDATA
-    ? join(process.env.LOCALAPPDATA, 'Temp')
-    : tmpdir();
-  const log = join(temp, 'skill-installer', id, 'auto-update.log');
   if (mode === true) {
     console.log(
       'Autostart: ' +
         (enabled ? 'registered' : 'not registered') +
         '\nUpdater: ' +
         (running ? 'running' : 'stopped') +
-        '\nInterval: 12 hours\nLog: ' +
-        log,
+        '\nInterval: 12 hours\n' +
+        logStatus(root),
     );
     return;
   }
@@ -149,6 +145,6 @@ export async function autoUpdate(root, mode, registry = registration) {
       throw Error('Autostart registered, but updater did not start.');
   }
   console.log(
-    'Automatic skill updates enabled. Interval: 12 hours.\nLog: ' + log,
+    'Automatic skill updates enabled. Interval: 12 hours.\n' + logStatus(root),
   );
 }

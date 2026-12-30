@@ -7,6 +7,7 @@ import { commandHelp } from './help.js';
 import { installedSkills } from './tree.js';
 import { lock } from './lock.js';
 import { autoUpdate } from './auto-update.js';
+import { startLog } from './update-log.js';
 
 const cli = new Command()
   .name(Object.keys(pkg.bin)[0])
@@ -33,6 +34,7 @@ cli.option(
 );
 const root = () => libraryRoot(cli.opts().home);
 let unlock;
+let finishLog;
 if (process.platform === 'win32')
   cli.option(
     '--auto-update-skills [true|false]',
@@ -72,6 +74,7 @@ cli
     }
     if (cli.opts().installedSkills)
       cli.error('Use --installed-skills without a subcommand.');
+    if (cmd.name() === 'update' && cmd.opts().log) finishLog = startLog(root());
     if (!['list', 'validate'].includes(cmd.name())) unlock = await lock(root());
     cleanOrphans(root());
   })
@@ -147,6 +150,10 @@ cli
   .option(
     '--force',
     'replace local edits even when the source hash is unchanged',
+  )
+  .option(
+    '--log',
+    'also save output, errors and exit code to a dated file in this home’s TEMP logs directory',
   )
   .action((id, { force }) =>
     withSources(root(), async (load) => {
@@ -260,4 +267,5 @@ try {
   }
 } finally {
   unlock?.();
+  finishLog?.(process.exitCode ?? 0);
 }

@@ -33,6 +33,7 @@ export function packageFiles() {
     'src/metadata.js',
     'src/tags.js',
     'src/tree.js',
+    'src/update-log.js',
     'src/work.js',
   ].sort();
 }

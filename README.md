@@ -73,6 +73,19 @@ Use `update guide --force` to restore one import or `update --force` to refresh 
 
 Downloads and builds use a temporary `work/` folder for the selected home. Each command cleans up its own files and checks for abandoned work from earlier runs. A preview uses scratch space and leaves agent files and skill targets untouched.
 
+## Update logs
+
+Run `update --log` to keep a copy of the CLI output, errors and exit code
+alongside the normal terminal output. Each run creates a file such as
+`logs/update-20261230-225422.log` using local time. Runs in the same second
+get a numeric suffix. Plain `update` creates no log.
+
+Logs use the same temporary directory as the library preview, even when
+you publish to agent directories. On Windows the default location is
+`%TEMP%\skill-installer\default\logs`. Custom homes have separate directories.
+Launchers can set different temporary directories. The operating system
+may clear these files at any time.
+
 ## Automatic updates on Windows
 
 Only one command can change a given home at a time. If another writer
@@ -85,12 +98,12 @@ npx -y --prefer-online @lkucharski/skill-installer@latest --auto-update-skills t
 ```
 
 This copies the Windows x64 helper into your home directory and registers
-it for your Windows account. It runs `update` on startup, including at sign-in,
+it for your Windows account. It runs `update --log` on startup, including at sign-in,
 then every 12 hours. It uses `chub bunx --bun` when available and otherwise
-uses `npx` to run the latest package. A failed update is logged once.
+uses `npx` to run the latest package. If the CLI cannot start, no log is created.
 
 Run `--auto-update-skills` without a value to check registration, running
-status and the path to the latest log. Use `false` to stop the helper and
+status and the latest log in the current TEMP directory. Use `false` to stop the helper and
 remove its startup entry and executable. Use `true` again to refresh the
 helper after upgrading. Pass the same `--home` for a custom library.
 

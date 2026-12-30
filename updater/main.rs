@@ -3,14 +3,14 @@
 use std::ffi::c_void;
 use std::{
     env,
-    fs::{self, File},
+    fs::File,
     io::{self, Read, Write},
     os::windows::{io::FromRawHandle, process::CommandExt},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::mpsc,
     thread,
-    time::{Duration, SystemTime},
+    time::Duration,
 };
 
 const PACKAGE: &str = "@lkucharski/skill-installer@latest";
@@ -56,56 +56,31 @@ fn command(program: &Path) -> Command {
     cmd
 }
 
-fn update(home: &Path, log: &Path) -> io::Result<()> {
-    fs::create_dir_all(log.parent().unwrap())?;
-    let mut out = File::create(log)?;
-    writeln!(
-        out,
-        "Started (Unix seconds): {}",
-        SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs()
-    )?;
+fn update(home: &Path) {
     let chub = executable("chub.exe").filter(|p| {
         command(p)
             .args(["bunx", "--bun", "--version"])
             .output()
             .is_ok_and(|r| r.status.success())
     });
-    let result = (|| -> io::Result<_> {
-        let mut cmd = if let Some(path) = chub {
-            writeln!(out, "chub bunx --bun {PACKAGE}")?;
-            let mut c = command(&path);
-            c.args(["bunx", "--bun", PACKAGE]);
-            c
-        } else {
-            writeln!(out, "npx -y --prefer-online {PACKAGE}")?;
-            let path = executable("npx.cmd")
-                .or_else(|| executable("npx.exe"))
-                .ok_or_else(|| {
-                    io::Error::new(
-                        io::ErrorKind::NotFound,
-                        "Neither chub bunx nor npx is available",
-                    )
-                })?;
-            let mut c = command(&path);
-            c.args(["-y", "--prefer-online", PACKAGE]);
-            c
-        };
-        // Keep user-supplied paths out of command scripts, including npx.cmd.
-        cmd.current_dir(home)
-            .args(["--home", ".", "update"])
-            .stdout(out.try_clone()?)
-            .stderr(out.try_clone()?)
-            .status()
-    })();
-    match result {
-        Ok(status) => writeln!(out, "Exit code: {}", status.code().unwrap_or(-1)),
-        Err(err) => writeln!(out, "Launch failed: {err}"),
-    }
+    let mut cmd = if let Some(path) = chub {
+        let mut c = command(&path);
+        c.args(["bunx", "--bun", PACKAGE]);
+        c
+    } else if let Some(path) = executable("npx.cmd").or_else(|| executable("npx.exe")) {
+        let mut c = command(&path);
+        c.args(["-y", "--prefer-online", PACKAGE]);
+        c
+    } else {
+        return;
+    };
+    // Keep user-supplied paths out of command scripts, including npx.cmd.
+    let _ = cmd.current_dir(home)
+        .args(["--home", ".", "update", "--log"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
-
 fn main() -> io::Result<()> {
     let id = env::args().nth(1).unwrap_or_default();
     if id.len() != 32 || !id.bytes().all(|c| c.is_ascii_hexdigit()) {
@@ -113,12 +88,6 @@ fn main() -> io::Result<()> {
     }
     let exe = env::current_exe()?;
     let home = exe.parent().unwrap().to_owned();
-    let log = env::var_os("LOCALAPPDATA")
-        .map(|dir| PathBuf::from(dir).join("Temp"))
-        .unwrap_or_else(env::temp_dir)
-        .join("skill-installer")
-        .join(&id)
-        .join("auto-update.log");
     let name = channel(&format!("updater-{id}"));
     // One local, duplex instance. Windows releases the handle on exit.
     let handle = unsafe {
@@ -152,7 +121,7 @@ fn main() -> io::Result<()> {
             }
         }
         loop {
-            let _ = update(&home, &log);
+            update(&home);
             if rx.recv_timeout(INTERVAL).is_ok() {
                 break;
             }
