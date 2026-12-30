@@ -65,6 +65,15 @@ How visibility works
   Documents link back to categories and parents. Duplicate links appear once.
 
 Reading --installed-skills
+  Dates use YYYY-MM-DD (UTC). Source labels distinguish local (independent)
+  from folder imports, github, git, npm, composer, zip, tar.gz and http.
+  Only high and mandatory priorities have labels. Generated categories
+  are extra native entries outside the library counts.
+  native / hidden    Native skill / linked document under _assets
+  AGENTS / listed    Direct agent entry / name in Includes
+  described          Named in a native description
+  listed and described refer to the parent unless another name is shown.
+  Use --installed-skills --verbose for full UTC timestamps and these details:
   as skill           Native entry, even without a separate agent listing
   hidden: _assets    Linked document, no native entry
   section: ...       Direct listing or global rules in the agent file

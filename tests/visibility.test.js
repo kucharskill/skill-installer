@@ -98,10 +98,27 @@ test('tree uses the agent placement and native description rules without publish
   make('hidden', { visible: false });
   make('off', { enabled: false });
   make('rules', { visible: false, 'global-rules': true });
-  make('quiet', { children: 'helper', 'show-children': false });
+  make('quiet', {
+    children: 'helper',
+    'show-children': false,
+    priority: 'high',
+    related: 'parent',
+  });
   make('helper', { visible: false });
   const tmp = temporaryOutput(root, true);
-  const tree = run('--installed-skills');
+  const compact = run('--installed-skills');
+  assert.match(
+    compact,
+    /6 library skills \| 2 native \| 3 hidden \| 1 disabled \| 1 generated/,
+  );
+  assert.match(compact, /parent \(native, AGENTS, .*mandatory, local\)/);
+  assert.match(compact, /quiet \(native, AGENTS, high, local\)/);
+  assert.match(compact, /└─ Related: parent/);
+  assert.match(compact, /helper \(hidden, described, local\)/);
+  assert.match(compact, /hidden \(hidden, listed, described in web, local\)/);
+  assert.doesNotMatch(compact, /medium|updated: |T\d\d:\d\d/);
+  assert.throws(() => run('--verbose', 'remove', 'off'), /Use --verbose with/);
+  const tree = run('--installed-skills', '--verbose');
   assert.equal(existsSync(tmp), false);
   assert.match(tree, /web \(auto category; as skill; section: Categories/);
   assert.match(tree, /parent \(as skill; section: Mandatory skills/);
@@ -148,7 +165,11 @@ test('missing dates use original file time once, actual replacements advance the
     writeFileSync(path(id), render(item));
     utimesSync(path(id), new Date(old), new Date(old));
   }
-  assert.match(run('--installed-skills'), /2024-01-02T03:04:05.000Z/);
+  assert.match(run('--installed-skills'), /remote .*folder\) +2024-01-02$/m);
+  assert.match(
+    run('--installed-skills', '--verbose'),
+    /2024-01-02T03:04:05.000Z/,
+  );
   assert.equal(stamp('local'), undefined);
   run('update');
   for (const id of ['local', 'remote']) assert.equal(stamp(id), old);

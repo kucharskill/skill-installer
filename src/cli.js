@@ -37,10 +37,16 @@ cli
     'standalone view of the library tree, projected visibility and last update times (read only)',
   )
   .option(
+    '--verbose',
+    'with --installed-skills, show full timestamps, relationships and visibility details',
+  )
+  .option(
     '--no-publish',
     'skip automatic compilation after add, update or remove',
   )
   .hook('preAction', (_, cmd) => {
+    if (cli.opts().verbose && !cli.opts().installedSkills)
+      cli.error('Use --verbose with --installed-skills.');
     if (cmd === cli) return;
     if (cli.opts().installedSkills)
       cli.error('Use --installed-skills without a subcommand.');
@@ -209,9 +215,9 @@ cli
   )
   .action((target, opts) => report(install(root(), target, opts)));
 // Set only on the root after creating subcommands, which inherit argument policy.
-cli.allowExcessArguments().action(({ installedSkills: show }) => {
+cli.allowExcessArguments().action(({ installedSkills: show, verbose }) => {
   if (cli.args.length) cli.unknownCommand();
-  if (show) report(installedSkills(root()));
+  if (show) report(installedSkills(root(), verbose));
   else cli.help();
 });
 commandHelp(cli, root);
