@@ -139,17 +139,16 @@ test('categories deduplicate individual links only in the agent file', (t) => {
   const [mandatory, categories] = agent.split('### Categories');
   assert.match(
     mandatory,
-    /\[editor\].*Describe when to use editor\.\s+Includes helper \(medium\)\./,
+    /\[editor\].*Describe when to use editor\.\s+Includes helper\./,
   );
   assert.match(mandatory, /\[review\]/);
   assert.doesNotMatch(categories, /editor|review|Standalone skills/);
   assert.equal(
-    categories.match(
-      /Includes helper \(medium\) and skills listed individually above\./g,
-    ).length,
+    categories.match(/Includes helper and skills listed individually above\./g)
+      .length,
     2,
   );
-  assert.match(categories, /\[extra\].*\n  Includes helper \(medium\)\./);
+  assert.match(categories, /\[extra\].*\n  Includes helper\./);
   const writing = readFileSync(join(base, 'skills/writing/SKILL.md'), 'utf8');
   for (const id of ['editor', 'review', 'helper'])
     assert.ok(writing.includes('[' + id + ']('));

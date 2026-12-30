@@ -87,10 +87,7 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
     /# webdev\n\nThis main skill consists of the following skills\.\n\n- \[app\]/,
   );
   assert.doesNotMatch(web, /## Included skills/);
-  assert.match(
-    text,
-    /\[3d\]\(<[^\n]+>\)\n  Includes xstate \(medium\)\.\n- \[webdev\]/,
-  );
+  assert.match(text, /\[3d\]\(<[^\n]+>\)\n  Includes xstate\.\n- \[webdev\]/);
   assert.doesNotMatch(text, /This main skill consists/);
   const row = text.match(/#setup>\), lines (\d+)/);
   assert.equal(text.split('\n')[Number(row[1]) - 1], '## Setup');
@@ -132,7 +129,7 @@ test('category presentation, deduplication and fallback when empty', (t) => {
     readFileSync(join(dest, 'skills', id, 'SKILL.md'), 'utf8');
   assert.match(
     agent(),
-    /Mandatory skills[\s\S]+\[web\][\s\S]+Includes guide \(medium\), extra \(medium\)/,
+    /Mandatory skills[\s\S]+\[web\][\s\S]+Includes guide, extra/,
   );
   assert.doesNotMatch(agent(), /\[guide\]|\[extra\]|exactly/);
   assert.equal(file('guide').split('[extra]').length, 2);
@@ -204,9 +201,30 @@ test('reverse links list other skills with priorities and leave the agent list i
     text,
     /## Parent skills\n\n- \[guide\].* Guide tools\.\n  Includes other \(high\)\./,
   );
-  assert.doesNotMatch(text, /item \(medium\)|missing/);
+  assert.doesNotMatch(text, /Includes [^\n]*\bitem\b|missing/);
   assert.match(
     readFileSync(join(out, 'AGENTS.md'), 'utf8'),
-    /Includes other \(high\), item \(medium\)\./,
+    /Includes other \(high\), item\./,
   );
+});
+
+test('only mandatory and high priorities are printed in skill lists', (t) => {
+  const { run } = fixture(t);
+  for (const priority of ['low', 'medium', 'high', 'mandatory'])
+    run('create', 'test-' + priority, '--priority', priority);
+  run(
+    'create',
+    'parent',
+    '--children',
+    'test-low,test-medium,test-high,test-mandatory',
+  );
+  const out = run('compile').match(/Temporary output: (.+)/)[1];
+  for (const file of ['AGENTS.md', 'skills/parent/SKILL.md']) {
+    const text = readFileSync(join(out, file), 'utf8');
+    assert.doesNotMatch(text, /\((low|medium)\)/);
+    for (const priority of ['low', 'medium', 'high', 'mandatory'])
+      assert.ok(text.includes('test-' + priority));
+    assert.match(text, /\(mandatory\)/);
+    assert.match(text, /\(high\)/);
+  }
 });

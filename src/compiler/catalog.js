@@ -83,11 +83,17 @@ export function nativeDescription(item, all) {
   return text === item.description ? text : text + '.';
 }
 
+function priorityLabel({ priority }) {
+  return priority === 'high' || priority === 'mandatory'
+    ? ' (' + priority + ')'
+    : '';
+}
+
 export function catalogEntry(item, all, base, { currentId, individual } = {}) {
   const ids = included(item, all).filter((id) => id !== currentId);
   const names = ids
     .filter((id) => !item.members || !individual?.has(id))
-    .map((id) => id + ' (' + all.get(id).priority + ')');
+    .map((id) => id + priorityLabel(all.get(id)));
   const row =
     '- [' +
     item.id +
@@ -116,9 +122,9 @@ export function links(item, all, base, anchors) {
               id +
               '](' +
               href(target.output, base) +
-              ') (' +
-              target.priority +
-              ') ' +
+              ')' +
+              priorityLabel(target) +
+              ' ' +
               label(target.description)
           : catalogEntry(target, all, base, { currentId: item.id }),
       );
