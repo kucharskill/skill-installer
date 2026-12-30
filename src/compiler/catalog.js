@@ -74,7 +74,7 @@ export function nativeDescription(item, all, onInclude) {
     const next = i
       ? text + ', ' + id
       : item.dir
-        ? text + ' Also includes: ' + id
+        ? text + ' With: ' + id
         : text.slice(0, -1) + ': ' + id;
     if (next.length + 1 > 1024) break;
     onInclude?.(id);

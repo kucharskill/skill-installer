@@ -12,7 +12,7 @@ import { fixture } from './fixture.js';
 import { nativeDescription } from '../src/compiler/catalog.js';
 
 test('a categorized parent appends whole child names up to 1024 characters', () => {
-  const suffix = ' Also includes: first.';
+  const suffix = ' With: first.';
   const description = 'A'.repeat(1024 - suffix.length);
   const parent = {
     dir: 'parent',
@@ -111,7 +111,7 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
     text,
     /Generated table of contents[\s\S]+## Included skills[\s\S]+## Categories[\s\S]+# games/,
   );
-  assert.match(text, /^description: .*Also includes: xstate\./m);
+  assert.match(text, /^description: .*With: xstate\./m);
   assert.match(web, /^description: .*\bxstate\b/m);
   assert.match(
     readFileSync(hidden, 'utf8'),
