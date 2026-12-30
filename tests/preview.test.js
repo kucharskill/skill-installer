@@ -100,7 +100,7 @@ test('global rules supplement visible and hidden skills independently of the cat
   writeFileSync(child, render(skill));
   run('compile');
   assert.doesNotMatch(read(), /### child|First/);
-  assert.match(read(), /Includes child/);
+  assert.match(read(), /With: child/);
   writeFileSync(
     parent,
     readFileSync(parent, 'utf8').replace(
@@ -140,18 +140,18 @@ test('categories deduplicate previous entries and children only in the agent fil
   const [mandatory, categories] = agent.split('### Categories');
   assert.match(
     mandatory,
-    /\[editor\].*Describe when to use editor\.\s+Includes helper\./,
+    /\[editor\].*Describe when to use editor\.\s+With: helper\./,
   );
   assert.match(mandatory, /\[review\]/);
   assert.doesNotMatch(categories, /editor|review|Standalone skills/);
-  assert.match(categories, /\[extra\].*\n  Includes helper\./);
+  assert.match(categories, /\[extra\].*\n  With: helper\./);
   assert.match(
     categories,
-    /\[other\].*\n  Includes proofreading and skills listed above\./,
+    /\[other\].*\n  With: proofreading and skills listed above\./,
   );
   assert.match(
     categories,
-    /\[writing\].*\n  Includes proofreading and skills listed above\./,
+    /\[writing\].*\n  With: proofreading and skills listed above\./,
   );
   const writing = readFileSync(join(base, 'skills/writing/SKILL.md'), 'utf8');
   for (const id of ['editor', 'review', 'helper'])
@@ -174,7 +174,7 @@ test('a fully listed category names the parent without repeating its children', 
   );
   const base = run('compile').match(/Temporary output: (.+)/)[1];
   const agent = readFileSync(join(base, 'AGENTS.md'), 'utf8');
-  assert.match(agent, /\[writing\].*\n  Includes editor and its children\./);
+  assert.match(agent, /\[writing\].*\n  With: editor and its children\./);
   assert.equal(agent.match(/\bhelper\b/g).length, 1);
 });
 
@@ -201,7 +201,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
       preview,
       /Mandatory skills\s+For matching tasks, you MUST read and follow the mandatory skills before acting\.\s+- \[demo\][\s\S]*Categories[\s\S]*\[tools\]/,
     );
-    assert.match(preview, /Includes demo\./);
+    assert.match(preview, /With: demo\./);
     assert.doesNotMatch(preview, /demo \(mandatory\)/);
     assert.ok(!existsSync(target));
     assert.equal(readFileSync(agent, 'utf8'), original);
@@ -438,7 +438,7 @@ test('show-children hides only agent list entries for standalone and categorized
     if (categorized)
       assert.match(
         read('skills/sibling/SKILL.md'),
-        /Includes parent \[guide\]/,
+        /With: parent \[guide\]/,
       );
   }
   skill.doc.setIn(['metadata', 'skillhub-show-children'], 'true');

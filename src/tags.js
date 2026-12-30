@@ -21,7 +21,7 @@ export const tags = {
   },
   visible: {
     arg: 'boolean',
-    text: 'true (default) creates <name>/SKILL.md. false creates _assets/<name>/index.md without a native entry. Links, Includes and global rules can still expose it.',
+    text: 'true (default) creates <name>/SKILL.md. false creates _assets/<name>/index.md without a native entry. Links, child lists and global rules can still expose it.',
   },
   priority: {
     arg: 'level',
@@ -29,7 +29,7 @@ export const tags = {
   },
   category: {
     arg: 'list',
-    text: 'Join categories by name. Each links to its members, which link back. A visible category lists members and their children in Includes. They keep native visibility but lose separate Standalone entries unless omitted from the category list.',
+    text: 'Join categories by name. Each links to its members, which link back. A visible category lists members and their children in the With: list. They keep native visibility but lose separate Standalone entries unless omitted from the category list.',
   },
   type: {
     arg: 'type',
@@ -40,7 +40,7 @@ export const tags = {
     text: 'Link component skills in Included skills with Parent skills backlinks. Children keep their own visibility. Child cycles are invalid.',
   },
   'show-children': {
-    text: 'false omits child names from this parent’s Includes in the agent section only. Document links and native descriptions remain. Default true.',
+    text: 'false omits child names from this parent’s With: list in the agent section only. Document links and native descriptions remain. Default true.',
   },
   related: {
     arg: 'list',

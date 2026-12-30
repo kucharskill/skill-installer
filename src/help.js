@@ -57,7 +57,7 @@ How visibility works
   Only enabled skills compile. Visibility controls native discovery separately
   from links and global rules. Hidden skills can be read through links.
   The agent section lists visible Mandatory skills first, then Categories,
-  then Standalone skills. Includes lists names only, nesting children in [].
+  then Standalone skills. The "With:" list groups children in [].
   Repeated names may be summarized. A category without a definition is
   generated while members exist. Removing its definition keeps memberships.
   Native descriptions list children even when the parent belongs to a
@@ -71,14 +71,14 @@ Reading --installed-skills
   Only high and mandatory priorities have labels. Generated categories
   are extra native entries outside the library counts.
   native / hidden    Native skill / linked document under _assets
-  AGENTS / listed    Direct agent entry / name in Includes
+  AGENTS / listed    Direct agent entry / name in the With: list
   described          Named in a native description
   listed and described refer to the parent unless another name is shown.
   Use --installed-skills --verbose for full UTC timestamps and these details:
   as skill           Native entry, even without a separate agent listing
   hidden: _assets    Linked document, no native entry
   section: ...       Direct listing or global rules in the agent file
-  Includes: webdev   Name in the webdev listing, without its own link there
+  With: webdev       Name in the webdev listing, without its own link there
   description of X   Name appended to the native description of X
   related: X         Optional link in the document, no parent relationship
   Example: a hidden tailwindcss-3 under tailwindcss in webdev can appear

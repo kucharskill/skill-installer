@@ -133,7 +133,7 @@ export function catalogEntry(item, all, base, { currentId, summary } = {}) {
     href(item.output, base) +
     ')' +
     (currentId && !item.dir ? '' : ' ' + label(item.description));
-  return list ? row + '\n  Includes ' + list + '.' : row;
+  return list ? row + '\n  With: ' + list + '.' : row;
 }
 
 export function links(item, all, base, anchors) {

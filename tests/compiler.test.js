@@ -103,7 +103,7 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
     /# webdev\n\nThis main skill consists of the following skills\.\n\n- \[app\]/,
   );
   assert.doesNotMatch(web, /## Included skills/);
-  assert.match(text, /\[3d\]\(<[^\n]+>\)\n  Includes xstate\.\n- \[webdev\]/);
+  assert.match(text, /\[3d\]\(<[^\n]+>\)\n  With: xstate\.\n- \[webdev\]/);
   assert.doesNotMatch(text, /This main skill consists/);
   const row = text.match(/#setup>\), lines (\d+)/);
   assert.equal(text.split('\n')[Number(row[1]) - 1], '## Setup');
@@ -146,7 +146,7 @@ test('category presentation, deduplication and fallback when empty', (t) => {
     readFileSync(join(dest, 'skills', id, 'SKILL.md'), 'utf8');
   assert.match(
     agent(),
-    /Mandatory skills[\s\S]+\[web\][\s\S]+Includes guide \[extra\]\./,
+    /Mandatory skills[\s\S]+\[web\][\s\S]+With: guide \[extra\]\./,
   );
   assert.doesNotMatch(agent(), /\[guide\]|\[extra\]\(|exactly/);
   assert.equal(file('guide').split('[extra]').length, 2);
@@ -157,7 +157,7 @@ test('category presentation, deduplication and fallback when empty', (t) => {
   run('remove', 'guide');
   assert.doesNotMatch(file('web'), /Included skills/);
   assert.match(agent(), /\[web\]/);
-  assert.doesNotMatch(agent(), /Includes /);
+  assert.doesNotMatch(agent(), /With: /);
 });
 
 test('separate author descriptions and deduplicate reverse links', (t) => {
@@ -170,7 +170,7 @@ test('separate author descriptions and deduplicate reverse links', (t) => {
   const read = () => readFileSync(join(out, 'skills/item/SKILL.md'), 'utf8');
   assert.equal(read().split('[web]').length, 2);
   assert.match(read(), /Describe when to use web\./);
-  assert.doesNotMatch(read(), /Includes |This main skill consists/);
+  assert.doesNotMatch(read(), /With: |This main skill consists/);
   assert.doesNotMatch(read(), /Author description|Skill folder:/);
   writeFileSync(
     file,
@@ -212,16 +212,16 @@ test('reverse links list other skills with priorities and leave the agent list i
   const text = readFileSync(join(out, 'skills/_assets/item/index.md'), 'utf8');
   assert.match(
     text,
-    /## Categories\n\n- \[web\].* Web tools\.\n  Includes other \(high\)\./,
+    /## Categories\n\n- \[web\].* Web tools\.\n  With: other \(high\)\./,
   );
   assert.match(
     text,
-    /## Parent skills\n\n- \[guide\].* Guide tools\.\n  Includes other \(high\)\./,
+    /## Parent skills\n\n- \[guide\].* Guide tools\.\n  With: other \(high\)\./,
   );
-  assert.doesNotMatch(text, /Includes [^\n]*\bitem\b|missing/);
+  assert.doesNotMatch(text, /With: [^\n]*\bitem\b|missing/);
   assert.match(
     readFileSync(join(out, 'AGENTS.md'), 'utf8'),
-    /Includes other \(high\), item\./,
+    /With: other \(high\), item\./,
   );
 });
 
@@ -246,7 +246,7 @@ test('only mandatory and high priorities are printed in skill lists', (t) => {
   }
 });
 
-test('Includes groups direct and shared children once, respecting omitted names', (t) => {
+test('With: groups direct and shared children once, respecting omitted names', (t) => {
   const { run } = fixture(t);
   run('create', 'alpha', '--category', 'web', '--visible', 'false');
   run('create', 'first', '--category', 'web', '--children', 'alpha,hidden');
@@ -256,14 +256,14 @@ test('Includes groups direct and shared children once, respecting omitted names'
   const read = (file) => readFileSync(join(dest, file), 'utf8');
   assert.match(
     read('AGENTS.md'),
-    /Includes first \[alpha, hidden \(high\)\], second\./,
+    /With: first \[alpha, hidden \(high\)\], second\./,
   );
   assert.match(
     read('skills/second/SKILL.md'),
-    /Includes first \[alpha, hidden \(high\)\]\./,
+    /With: first \[alpha, hidden \(high\)\]\./,
   );
   assert.match(
     read('skills/_assets/alpha/index.md'),
-    /Includes first \[hidden \(high\)\], second\./,
+    /With: first \[hidden \(high\)\], second\./,
   );
 });

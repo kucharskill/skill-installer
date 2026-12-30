@@ -122,7 +122,7 @@ test('tree uses the agent placement and native description rules without publish
   assert.equal(existsSync(tmp), false);
   assert.match(tree, /web \(auto category; as skill; section: Categories/);
   assert.match(tree, /parent \(as skill; section: Mandatory skills/);
-  assert.match(tree, /child: hidden \(hidden: _assets; Includes: parent/);
+  assert.match(tree, /child: hidden \(hidden: _assets; With: parent/);
   assert.match(
     tree,
     /helper \(hidden: _assets; not named in section; description of quiet/,
@@ -136,8 +136,8 @@ test('tree uses the agent placement and native description rules without publish
   );
   assert.ok(existsSync(file('off')));
   const preview = run('compile', '--dry-run');
-  assert.match(preview, /Includes hidden/);
-  assert.doesNotMatch(preview, /Includes helper/);
+  assert.match(preview, /With: hidden/);
+  assert.doesNotMatch(preview, /With: helper/);
   writeFileSync(
     join(dir, 'config.json'),
     JSON.stringify({ targets: [{ target: join(dir, 'target') }] }),
