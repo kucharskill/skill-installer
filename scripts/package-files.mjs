@@ -8,6 +8,9 @@ export function packageFiles() {
   return [
     'package.json',
     'LICENSE',
+    'bin/skill-installer-updater.exe',
+    'src/auto-update.js',
+    'src/lock.js',
     'README.md',
     'src/cli.js',
     'src/compiler/catalog.js',

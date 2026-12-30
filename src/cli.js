@@ -5,6 +5,8 @@ import pkg from '../package.json' with { type: 'json' };
 import { tagOptions } from './tags.js';
 import { commandHelp } from './help.js';
 import { installedSkills } from './tree.js';
+import { lock } from './lock.js';
+import { autoUpdate } from './auto-update.js';
 
 const cli = new Command()
   .name(Object.keys(pkg.bin)[0])
@@ -30,6 +32,12 @@ cli.option(
   'base directory for skills/ and config.json (default: SKILL_INSTALLER_HOME or ~/.skill-installer)',
 );
 const root = () => libraryRoot(cli.opts().home);
+let unlock;
+if (process.platform === 'win32')
+  cli.option(
+    '--auto-update-skills [true|false]',
+    'Windows: show status, enable or disable automatic skill updates at login and every 12 hours',
+  );
 let updated = false;
 cli
   .option(
@@ -44,12 +52,27 @@ cli
     '--no-publish',
     'skip automatic compilation after add, update or remove',
   )
-  .hook('preAction', (_, cmd) => {
+  .hook('preAction', async (_, cmd) => {
+    const auto = cli.opts().autoUpdateSkills;
+    if (
+      auto !== undefined &&
+      (cmd !== cli ||
+        cli.opts().installedSkills ||
+        ![true, 'true', 'false'].includes(auto))
+    )
+      cli.error(
+        'Use --auto-update-skills alone, optionally with true or false.',
+      );
     if (cli.opts().verbose && !cli.opts().installedSkills)
       cli.error('Use --verbose with --installed-skills.');
-    if (cmd === cli) return;
+    if (cmd === cli) {
+      if (typeof auto === 'string' && !cli.args.length)
+        unlock = await lock(root());
+      return;
+    }
     if (cli.opts().installedSkills)
       cli.error('Use --installed-skills without a subcommand.');
+    if (!['list', 'validate'].includes(cmd.name())) unlock = await lock(root());
     cleanOrphans(root());
   })
   .hook('postAction', (_, cmd) => {
@@ -215,11 +238,15 @@ cli
   )
   .action((target, opts) => report(install(root(), target, opts)));
 // Set only on the root after creating subcommands, which inherit argument policy.
-cli.allowExcessArguments().action(({ installedSkills: show, verbose }) => {
-  if (cli.args.length) cli.unknownCommand();
-  if (show) report(installedSkills(root(), verbose));
-  else cli.help();
-});
+cli
+  .allowExcessArguments()
+  .action(({ installedSkills: show, verbose, autoUpdateSkills }) => {
+    if (cli.args.length) cli.unknownCommand();
+    if (autoUpdateSkills !== undefined)
+      return autoUpdate(root(), autoUpdateSkills);
+    if (show) report(installedSkills(root(), verbose));
+    else cli.help();
+  });
 commandHelp(cli, root);
 try {
   if (process.argv.length === 2) cli.outputHelp();
@@ -231,4 +258,6 @@ try {
     console.error(error.message);
     process.exitCode = 1;
   }
+} finally {
+  unlock?.();
 }

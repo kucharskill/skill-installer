@@ -91,6 +91,7 @@ function prepare(cwd, archive) {
   const npm = (...args) =>
     execFileSync('npm', args, { cwd, env, stdio: 'inherit' });
   npm('ci', '--ignore-scripts');
+  npm('run', 'build:updater');
   npm('run', 'check');
   npm('run', 'check:package');
   copyFileSync(
@@ -169,7 +170,15 @@ for (const item of queue) {
     output,
     name.slice(1).replace('/', '-') + '-' + version + '.tgz',
   );
-  if (mode === 'prepare') prepare(cwd, archive);
+  const helper = join(cwd, 'bin', 'skill-installer-updater.exe');
+  const prepared = join(output, source + '.exe');
+  if (mode === 'prepare') {
+    prepare(cwd, archive);
+    copyFileSync(helper, prepared);
+  } else {
+    mkdirSync(join(cwd, 'bin'), { recursive: true });
+    copyFileSync(prepared, helper);
+  }
   const integrity = checkArchive(cwd, archive);
   console.log(source, tag, integrity);
   if (mode !== 'publish') continue;

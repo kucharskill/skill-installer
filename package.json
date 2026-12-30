@@ -10,9 +10,11 @@
     "skill-installer": "src/cli.js"
   },
   "files": [
-    "src"
+    "src",
+    "bin/skill-installer-updater.exe"
   ],
   "scripts": {
+    "build:updater": "node scripts/build-updater.mjs",
     "test": "node --test \"tests/*.test.js\"",
     "check": "npm test",
     "check:package": "node scripts/check-package.mjs"

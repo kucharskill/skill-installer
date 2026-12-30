@@ -73,6 +73,27 @@ Use `update guide --force` to restore one import or `update --force` to refresh 
 
 Downloads and builds use a temporary `work/` folder for the selected home. Each command cleans up its own files and checks for abandoned work from earlier runs. A preview uses scratch space and leaves agent files and skill targets untouched.
 
+## Automatic updates on Windows
+
+Only one command can change a given home at a time. If another writer
+is active, the command exits immediately. You can still inspect the library.
+
+Automatic updates are off by default. To enable them for the current home, run
+
+```sh
+npx -y --prefer-online @lkucharski/skill-installer@latest --auto-update-skills true
+```
+
+This copies the Windows x64 helper into your home directory and registers
+it for your Windows account. It runs `update` on startup, including at sign-in,
+then every 12 hours. It uses `chub bunx --bun` when available and otherwise
+uses `npx` to run the latest package. A failed update is logged once.
+
+Run `--auto-update-skills` without a value to check registration, running
+status and the path to the latest log. Use `false` to stop the helper and
+remove its startup entry and executable. Use `true` again to refresh the
+helper after upgrading. Pass the same `--home` for a custom library.
+
 ## Organize and compile
 
 **Do not manually edit imported content.** For skills with `skillhub-source`, edit only local Skill Installer settings in the library copy of `SKILL.md`. Leave source, main, hash and updated-at to the CLI. Change the author's content, scripts and supporting files upstream. For an independent skill made with `create`, edit the library files directly. Never edit generated copies.

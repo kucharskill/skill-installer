@@ -1,2 +1,4 @@
 node_modules/
 *.tgz
+/bin/skill-installer-updater.exe
+/bin/skill-installer-updater.pdb
