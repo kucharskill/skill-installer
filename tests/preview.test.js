@@ -112,6 +112,49 @@ test('global rules supplement visible and hidden skills independently of the cat
   assert.doesNotMatch(read(), /### parent/);
 });
 
+test('categories deduplicate individual links only in the agent file', (t) => {
+  const { run } = fixture(t);
+  run(
+    'create',
+    'helper',
+    '--visible',
+    'false',
+    '--category',
+    'writing,other,extra',
+  );
+  run(
+    'create',
+    'editor',
+    '--priority',
+    'mandatory',
+    '--category',
+    'writing,other',
+    '--children',
+    'helper',
+  );
+  run('create', 'review', '--priority', 'mandatory', '--category', 'writing');
+  const base = run('compile').match(/Temporary output: (.+)/)[1];
+  const agent = readFileSync(join(base, 'AGENTS.md'), 'utf8');
+  const [mandatory, categories] = agent.split('### Categories');
+  assert.match(
+    mandatory,
+    /\[editor\].*Describe when to use editor\.\s+Includes helper \(medium\)\./,
+  );
+  assert.match(mandatory, /\[review\]/);
+  assert.doesNotMatch(categories, /editor|review|Standalone skills/);
+  assert.equal(
+    categories.match(
+      /Includes helper \(medium\) and skills listed individually above\./g,
+    ).length,
+    2,
+  );
+  assert.match(categories, /\[extra\].*\n  Includes helper \(medium\)\./);
+  const writing = readFileSync(join(base, 'skills/writing/SKILL.md'), 'utf8');
+  for (const id of ['editor', 'review', 'helper'])
+    assert.ok(writing.includes('[' + id + ']('));
+  assert.doesNotMatch(writing, /listed individually above/);
+});
+
 test('preview respects absolute paths and leaves target and agent untouched', (t) => {
   const { dir, root, run } = fixture(t);
   run('create', 'demo', '--category', 'tools', '--priority', 'mandatory');
@@ -131,8 +174,12 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
     assert.ok(
       preview.includes(target.replaceAll('\\', '/') + '/tools/SKILL.md'),
     );
-    assert.match(preview, /Includes demo \(mandatory\)/);
-    assert.doesNotMatch(preview, /\[demo\]/);
+    assert.match(
+      preview,
+      /Mandatory skills[\s\S]*\[demo\][\s\S]*Categories[\s\S]*\[tools\]/,
+    );
+    assert.match(preview, /Includes skills listed individually above\./);
+    assert.doesNotMatch(preview, /demo \(mandatory\)/);
     assert.ok(!existsSync(target));
     assert.equal(readFileSync(agent, 'utf8'), original);
     const block = preview.slice(preview.indexOf('<!-- SKILL_INSTALLER_START'));

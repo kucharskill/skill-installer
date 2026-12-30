@@ -7,7 +7,7 @@ export function section(all, base) {
   const visible = [...all.values()].filter((x) => x.visible);
   const categories = visible.filter((x) => x.members);
   const listed = new Set(categories.flatMap((x) => included(x, all)));
-  const individual = visible.filter((x) => x.members || !listed.has(x.id));
+  const individual = new Set();
   const rows = [start, '## Skill Installer'];
   for (const item of all.values()) {
     if (!item.globalRules) continue;
@@ -28,11 +28,14 @@ export function section(all, base) {
   function group(title, items) {
     if (!items.length) return;
     rows.push('', '### ' + title, '');
-    for (const item of items) rows.push(catalogEntry(item, all, base));
+    for (const item of items) {
+      rows.push(catalogEntry(item, all, base, { individual }));
+      individual.add(item.id);
+    }
   }
   group(
     'Mandatory skills',
-    individual.filter((x) => x.priority === 'mandatory'),
+    visible.filter((x) => x.priority === 'mandatory'),
   );
   group(
     'Categories',
@@ -40,7 +43,9 @@ export function section(all, base) {
   );
   group(
     'Standalone skills',
-    individual.filter((x) => !x.members && x.priority !== 'mandatory'),
+    visible.filter(
+      (x) => !x.members && !individual.has(x.id) && !listed.has(x.id),
+    ),
   );
   return [...rows, end].join('\n');
 }

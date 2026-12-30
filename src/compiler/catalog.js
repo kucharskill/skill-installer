@@ -83,9 +83,10 @@ export function nativeDescription(item, all) {
   return text === item.description ? text : text + '.';
 }
 
-export function catalogEntry(item, all, base, currentId) {
-  const names = included(item, all)
-    .filter((id) => id !== currentId)
+export function catalogEntry(item, all, base, { currentId, individual } = {}) {
+  const ids = included(item, all).filter((id) => id !== currentId);
+  const names = ids
+    .filter((id) => !item.members || !individual?.has(id))
     .map((id) => id + ' (' + all.get(id).priority + ')');
   const row =
     '- [' +
@@ -94,7 +95,10 @@ export function catalogEntry(item, all, base, currentId) {
     href(item.output, base) +
     ')' +
     (currentId && !item.dir ? '' : ' ' + label(item.description));
-  return names.length ? row + '\n  Includes ' + names.join(', ') + '.' : row;
+  let list = names.join(', ');
+  if (names.length < ids.length)
+    list += (list ? ' and ' : '') + 'skills listed individually above';
+  return list ? row + '\n  Includes ' + list + '.' : row;
 }
 
 export function links(item, all, base, anchors) {
@@ -116,7 +120,7 @@ export function links(item, all, base, anchors) {
               target.priority +
               ') ' +
               label(target.description)
-          : catalogEntry(target, all, base, item.id),
+          : catalogEntry(target, all, base, { currentId: item.id }),
       );
     }
     if (!rows.length) return;
