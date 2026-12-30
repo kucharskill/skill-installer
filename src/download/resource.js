@@ -62,5 +62,5 @@ export function resolveResource(
     return '<' + new URL(encoded, source).href + suffix + '>';
   if (!remote.test(source) && !/\.(zip|tgz|tar(?:\.gz)?)$/i.test(source))
     return { location: slash(resolve(source, part)) + suffix };
-  return { location: source + ', ' + part + suffix };
+  return { location: source + ' → ' + part + suffix };
 }

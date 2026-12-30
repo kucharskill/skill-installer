@@ -19,15 +19,15 @@ test('TOC requires enough original lines and three headings on a single level', 
   assert.equal(toc(short), short);
   assert.equal(
     contents(
-      short + '## Related skills\n',
+      short,
       '',
       'notes.md',
       'C:/agent',
       200,
       null,
-      253,
+      '## Other related skills\n',
     ),
-    short + '## Related skills\n',
+    '## Other related skills\n' + short,
   );
 });
 test('navigation covers distinct targets at a given depth, not mentions', () => {
@@ -137,7 +137,7 @@ test('retain full author navigation unless a long branch needs its own outline',
   const result = toc(original, 200);
   assert.ok(result.endsWith('\n\n---\n\n' + original));
   assert.match(result, /^  - \[Part A\]/m);
-  assert.match(result, /If you only need specific sections/);
+  assert.match(result, /You can read the entire document/);
   const covered = intro + '[A](#part-a) [B](#part-b)\n\n' + body;
   assert.equal(toc(covered, 200), covered);
   for (const tail of [

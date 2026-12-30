@@ -52,7 +52,7 @@ test('safe updates preserve local edits and tags', (t) => {
   );
   run('add', source, '--priority', 'high');
   const imported = readFileSync(join(root, 'demo', 'SKILL.md'), 'utf8');
-  assert.match(imported, /skillhub-title: Custom/);
+  assert.doesNotMatch(imported, /skillhub-title/);
   assert.doesNotMatch(imported, /skillhub-revision/);
   assert.match(run('update'), /unchanged/);
   writeFileSync(original, sample + 'v2');

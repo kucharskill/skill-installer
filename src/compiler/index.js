@@ -6,12 +6,7 @@ import { scan, validate } from '../library.js';
 import { check } from '../metadata.js';
 import { files, safePath } from '../files.js';
 import { catalog, links, nativeDescription } from './catalog.js';
-import {
-  documentIndex,
-  lineCount,
-  fragment,
-  implicitAnchor,
-} from './document.js';
+import { documentIndex, fragment, implicitAnchor } from './document.js';
 import { contents, href, rewrite, slash } from './markdown.js';
 
 export function build(root, stage, { base, items = scan(root) } = {}) {
@@ -29,6 +24,13 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
       warnings.push(
         'Hidden skill without a category, parent or related entry: ' + item.id,
       );
+    if (item.description.length > 1024)
+      warnings.push(
+        item.id +
+          ': description exceeds 1024 characters (' +
+          item.description.length +
+          ')',
+      );
     if (!item.dir)
       warnings.push(
         'Generated category without a custom description: ' + item.id,
@@ -37,12 +39,9 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
 
   const paths = new Map(),
     aliases = new Map(),
-    originals = new Map(),
     outputs = new Set(),
     entries = [];
   for (const item of all.values()) {
-    if (item.name)
-      originals.set(item.name, originals.has(item.name) ? null : item);
     const list = item.dir ? files(item.dir) : ['SKILL.md'];
     for (const p of list) {
       const main = p === 'SKILL.md';
@@ -113,7 +112,6 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
         )?.[0] ?? '';
       original = original.slice(prefix.length);
     }
-    const existing = new Set();
     function localLink(target, suffix = '') {
       if (target !== out && suffix.includes('#') && /\.md$/i.test(target))
         references.push({
@@ -124,16 +122,7 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
       return href(target, base).replace(/>$/, () => suffix + '>');
     }
     const sourceDoc = documentIndex(original);
-    let body = rewrite(sourceDoc, (url, image) => {
-      const skill = /^skill:\/\/skillhub\/([^/]+)\/SKILL\.md(#.*)?$/.exec(url);
-      if (skill) {
-        const linked = all.get(skill[1]) ?? originals.get(skill[1]);
-        if (linked) {
-          existing.add(linked.output);
-          return localLink(linked.output, skill[2] === '#toc' ? '' : skill[2]);
-        }
-        return null;
-      }
+    const body = rewrite(sourceDoc, (url, image) => {
       if (url.startsWith('skill:')) return null;
       const [, raw, suffix] = /^([^?#]*)(.*)$/.exec(url);
       let path;
@@ -158,8 +147,6 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
 
       return resolveResource(item.meta, p, path, suffix, image);
     });
-    const authorLines = lineCount(body);
-    if (main) body += links(item, all, base, existing);
     const doc = body === original ? sourceDoc : documentIndex(body);
     targets.set(out, doc.anchors);
     writeFileSync(
@@ -171,7 +158,7 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
         base,
         200,
         (msg) => warnings.push(msg),
-        authorLines,
+        main ? links(item, all, base, doc.anchors) : '',
       ),
     );
   }

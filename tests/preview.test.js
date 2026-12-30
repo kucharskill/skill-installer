@@ -31,8 +31,10 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
       '--register',
     );
     assert.ok(
-      preview.includes(target.replaceAll('\\', '/') + '/demo/SKILL.md'),
+      preview.includes(target.replaceAll('\\', '/') + '/tools/SKILL.md'),
     );
+    assert.match(preview, /Includes demo \(mandatory\)/);
+    assert.doesNotMatch(preview, /\[demo\]/);
     assert.ok(!existsSync(target));
     assert.equal(readFileSync(agent, 'utf8'), original);
     const block = preview.slice(preview.indexOf('<!-- SKILL_INSTALLER_START'));

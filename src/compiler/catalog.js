@@ -30,24 +30,31 @@ export function catalog(items) {
   for (const [name, members] of groups) {
     const defined = definitions.get(name);
     if (defined) {
-      defined.members = members;
+      const entries = members.filter((x) => x !== defined);
+      if (entries.length || defined.children.some((id) => byId.has(id)))
+        defined.members = entries;
+      else delete defined.members;
       continue;
     }
     const id = name;
     const group = {
       id,
-      description: 'Choose skills for ' + name + '.',
+      description: 'This main skill consists of the following skills.',
       priority: 'medium',
       output: posix.join(id, 'SKILL.md'),
-      body: '# ' + name + '\n',
+      body: '',
       meta: {},
       members,
+      categories: [],
       children: [],
       related: [],
       visible: true,
     };
     byId.set(id, group);
   }
+  for (const item of byId.values()) item.parents = [];
+  for (const parent of skills)
+    for (const id of parent.children) byId.get(id)?.parents.push(parent.id);
   return byId;
 }
 
@@ -63,41 +70,58 @@ export function included(item, all) {
 
 export function nativeDescription(item, all) {
   let text = item.description;
+  if (!item.members && item.categories.length) return text;
   for (const [i, id] of included(item, all).entries()) {
-    const next = text + (i ? ', ' : ' Also includes: ') + id;
+    const next = i
+      ? text + ', ' + id
+      : item.dir
+        ? text + ' Also includes: ' + id
+        : text.slice(0, -1) + ': ' + id;
     if (next.length + 1 > 1024) break;
     text = next;
   }
   return text === item.description ? text : text + '.';
 }
 
-export function links(item, byId, base, linked) {
+export function links(item, all, base, anchors) {
   const seen = new Set([item.id]);
-  let result = '';
-  for (const [heading, entries] of [
-    ['Available skills', item.members ?? []],
-    [
-      'Related skills',
-      [...item.children, ...item.related].map((id) => byId.get(id)),
-    ],
-  ]) {
+  const blocks = [];
+  function group(title, ids, intro = '') {
     const rows = [];
-    for (const s of entries) {
-      if (!s || seen.has(s.id) || linked.has(s.output)) continue;
-      seen.add(s.id);
-      rows.push(
-        '- [' +
-          label(s.meta.title || s.id) +
-          '](' +
-          href(s.output, base) +
-          ') (' +
-          (s.priority || 'medium') +
-          ') ' +
-          label(s.description),
-      );
+    for (const id of ids) {
+      const target = all.get(id);
+      if (!target || seen.has(id)) continue;
+      seen.add(id);
+      const detail = intro
+        ? ' (' + target.priority + ') ' + label(target.description)
+        : '';
+      rows.push('- [' + id + '](' + href(target.output, base) + ')' + detail);
     }
-    if (rows.length)
-      result += '\n\n## ' + heading + '\n\n' + rows.join('\n') + '\n';
+    if (!rows.length) return;
+    const heading = !item.dir
+      ? '# ' + item.id
+      : anchors.has(title.toLowerCase().replaceAll(' ', '-'))
+        ? '**' + title + '**'
+        : '## ' + title;
+    blocks.push([heading, intro, rows.join('\n')].filter(Boolean).join('\n\n'));
   }
-  return result;
+  group(
+    'Included skills',
+    [...(item.members ?? []).map((x) => x.id), ...item.children],
+    item.dir
+      ? 'The following skills are part of ' + item.id + '.'
+      : item.description,
+  );
+  group(
+    'Other related skills',
+    item.related,
+    'You selected ' +
+      item.id +
+      '. Consider which related skills could help with your current task. Keep context focused and read a related skill when you have a specific reason to use it.',
+  );
+  group('Categories', item.categories);
+  group('Parent skills', item.parents);
+  return blocks.length
+    ? blocks.join('\n\n') + (item.dir ? '\n\n---\n\n' : '\n')
+    : '';
 }

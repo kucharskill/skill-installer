@@ -40,12 +40,83 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
   );
   assert.ok(!existsSync(join(out, 'xstate')));
   assert.ok(readFileSync(join(out, 'webdev/SKILL.md'), 'utf8').includes('app'));
-  const row = text.match(/#related-skills>\), lines (\d+)/);
-  assert.equal(text.split('\n')[Number(row[1]) - 1], '## Related skills');
+  const web = readFileSync(join(out, 'webdev/SKILL.md'), 'utf8');
+  assert.match(
+    web,
+    /# webdev\n\nThis main skill consists of the following skills\.\n\n- \[app\]/,
+  );
+  assert.doesNotMatch(web, /## Included skills/);
+  const row = text.match(/#setup>\), lines (\d+)/);
+  assert.equal(text.split('\n')[Number(row[1]) - 1], '## Setup');
+  assert.match(
+    text,
+    /Generated table of contents[\s\S]+## Included skills[\s\S]+## Categories[\s\S]+# games/,
+  );
+  assert.doesNotMatch(text, /Also includes/);
+  assert.match(
+    readFileSync(hidden, 'utf8'),
+    /## Parent skills[\s\S]+\[games\]/,
+  );
   assert.match(run('compile'), /0 changes/);
   assert.equal(readFileSync(file, 'utf8'), text);
   assert.equal(readFileSync(source, 'utf8'), before);
   appendFileSync(file, 'edited');
   run('compile');
   assert.equal(readFileSync(file, 'utf8'), text);
+});
+
+test('category presentation, deduplication and fallback when empty', (t) => {
+  const { root, run } = fixture(t);
+  run('create', 'web', '--type', 'category', '--priority', 'mandatory');
+  run(
+    'create',
+    'guide',
+    '--category',
+    'web',
+    '--children',
+    'extra',
+    '--related',
+    'extra,other',
+  );
+  run('create', 'extra', '--visible', 'false');
+  run('create', 'other');
+  const dest = run('compile').match(/Temporary output: (.+)/)[1];
+  const agent = () => readFileSync(join(dest, 'AGENTS.md'), 'utf8');
+  const file = (id) =>
+    readFileSync(join(dest, 'skills', id, 'SKILL.md'), 'utf8');
+  assert.match(
+    agent(),
+    /Mandatory skills[\s\S]+\[web\][\s\S]+Includes guide \(medium\), extra \(medium\)/,
+  );
+  assert.doesNotMatch(agent(), /\[guide\]|\[extra\]|exactly/);
+  assert.equal(file('guide').split('[extra]').length, 2);
+  assert.match(
+    file('guide'),
+    /## Included skills[\s\S]+\[extra\][\s\S]+## Other related skills[\s\S]+\[other\]/,
+  );
+  run('remove', 'guide');
+  assert.doesNotMatch(file('web'), /Included skills/);
+  assert.match(agent(), /\[web\]/);
+  assert.doesNotMatch(agent(), /Includes /);
+});
+
+test('append distinct descriptions and deduplicate reverse links', (t) => {
+  const { root, run } = fixture(t);
+  run('create', 'web', '--type', 'category', '--children', 'item');
+  run('create', 'item', '--category', 'web', '--description', 'Original.');
+  const file = join(root, 'item', 'SKILL.md');
+  const source = readFileSync(file, 'utf8');
+  const out = run('compile').match(/Temporary output: (.+)/)[1];
+  const read = () => readFileSync(join(out, 'skills/item/SKILL.md'), 'utf8');
+  assert.equal(read().split('[web]').length, 2);
+  assert.doesNotMatch(read(), /Original\. Original\./);
+  writeFileSync(
+    file,
+    source.replace(
+      'skillhub-description: Original.',
+      'skillhub-description: Extra.',
+    ),
+  );
+  run('compile');
+  assert.match(read(), /description: Original\. Extra\./);
 });

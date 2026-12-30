@@ -6,11 +6,14 @@ const start = '<!-- SKILL_INSTALLER_START -->',
   end = '<!-- SKILL_INSTALLER_END -->';
 export function section(all, base) {
   const visible = [...all.values()].filter((x) => x.visible);
+  const categories = visible.filter((x) => x.members);
+  const listed = new Set(categories.flatMap((x) => included(x, all)));
+  const individual = visible.filter((x) => x.members || !listed.has(x.id));
   const rows = [
     start,
     '## Skill Installer',
     '',
-    'Read the relevant local skills before acting. Choose alternatives by their descriptions.',
+    'Read a local skill before acting when its description matches your task. Choose between alternatives by comparing their descriptions.',
   ];
   function group(title, items) {
     if (!items.length) return;
@@ -37,17 +40,15 @@ export function section(all, base) {
   }
   group(
     'Mandatory skills',
-    visible.filter((x) => x.priority === 'mandatory'),
+    individual.filter((x) => x.priority === 'mandatory'),
   );
   group(
     'Categories',
-    visible.filter((x) => x.members && x.priority !== 'mandatory'),
+    categories.filter((x) => x.priority !== 'mandatory'),
   );
   group(
     'Standalone skills',
-    visible.filter(
-      (x) => !x.members && !x.categories.length && x.priority !== 'mandatory',
-    ),
+    individual.filter((x) => !x.members && x.priority !== 'mandatory'),
   );
   return [...rows, end].join('\n');
 }

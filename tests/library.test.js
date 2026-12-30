@@ -72,26 +72,24 @@ test('unique library names and source entries are independent of enabled state',
   assert.throws(() => run('validate'), /Duplicate/);
 });
 
-test('all sharing references must be detached, including disabled parents', (t) => {
+test('remove only prompts for children, then clears both kinds of references', (t) => {
   const { root, run } = fixture(t);
+  const read = (id) => readFileSync(join(root, id, 'SKILL.md'), 'utf8');
   run('create', 'shared');
-  for (const [name, field] of [
-    ['one', 'children'],
-    ['two', 'related'],
-  ])
-    run('create', name, '--' + field, 'shared', '--enabled', 'false');
-  const remove = () => run('--no-publish', 'remove', 'shared');
-  assert.throws(remove, /one \(skillhub-children\).*two \(skillhub-related\)/);
-  for (const name of ['one', 'two']) {
-    const file = join(root, name, 'SKILL.md');
-    writeFileSync(
-      file,
-      readFileSync(file, 'utf8').replace(/^.*shared.*$/m, ''),
-    );
-    if (name === 'one') assert.throws(remove, /two/);
-  }
-  remove();
+  run('create', 'extra');
+  run('create', 'one', '--children', 'shared,extra', '--enabled', 'false');
+  run('create', 'two', '--related', 'shared,extra');
+  assert.doesNotMatch(run('remove', '--help'), /confirm/);
+  const before = read('two');
+  assert.throws(() => run('remove', 'shared'), /one.*remove shared --confirm/);
+  assert.equal(read('two'), before);
+  run('remove', 'shared', '--confirm');
+  assert.match(read('one'), /skillhub-children: extra/);
+  assert.match(read('two'), /skillhub-related: extra/);
   assert.ok(!existsSync(join(root, 'shared')));
+  run('remove', 'one');
+  run('remove', 'extra');
+  assert.doesNotMatch(read('two'), /skillhub-related/);
 });
 
 test('generated category conflicts are rejected before writing a skill', (t) => {

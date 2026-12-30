@@ -30,7 +30,7 @@ test('derive resource addresses without checking remote files', () => {
     'composer:org/tool',
     'https://github.com/org/repo/releases/download/v1/assets.zip',
   ])
-    assert.deepEqual(link(source), { location: source + ', src/a b.ts#L3' });
+    assert.deepEqual(link(source), { location: source + ' → src/a b.ts#L3' });
   assert.deepEqual(link(resolve('local')), {
     location: resolve('local', 'src/a b.ts').replaceAll('\\', '/') + '#L3',
   });
@@ -46,8 +46,8 @@ test('derive resource addresses without checking remote files', () => {
   );
 });
 test('noninteractive source hints preserve code labels and reference text', () => {
-  const lookup = () => ({ location: 'https://example.org/a.zip, dir/a.md' });
-  const hint = ' (source `https://example.org/a.zip, dir/a.md`)';
+  const lookup = () => ({ location: 'https://example.org/a.zip → dir/a.md' });
+  const hint = ' (source `https://example.org/a.zip → dir/a.md`)';
   assert.equal(rewrite('[`guide`](dir/a.md)', lookup), '`guide`' + hint);
   assert.equal(
     rewrite('[guide][a]\n\n[a]: dir/a.md', lookup),
@@ -58,13 +58,13 @@ test('noninteractive source hints preserve code labels and reference text', () =
     'guide',
   );
 });
-test('prefer alias and repository-root matches, translate Skill Hub toc to the local file', (t) => {
+test('resolve repository paths and leave legacy labels without links', (t) => {
   const { dir, run } = fixture(t);
   const repo = resolve(dir, 'guides');
   for (const [name, body] of [
     [
       'one',
-      '[source](.github/two/SKILL.md) [helper](skill://skillhub/helper/SKILL.md#toc)',
+      '[source](.github/two/SKILL.md) [helper](skill://skillhub/helper/SKILL.md#toc) [web](https://intranet/a.md)',
     ],
     ['two', 'hello'],
     ['helper', 'other skill'],
@@ -87,6 +87,7 @@ test('prefer alias and repository-root matches, translate Skill Hub toc to the l
   }
   const base = run('compile').match(/Temporary output: (.+)/)[1];
   const text = readFileSync(resolve(base, 'skills/one/SKILL.md'), 'utf8');
-  assert.equal(text.match(/helper\/SKILL.md/g).length, 2);
+  assert.equal(text.match(/helper\/SKILL.md/g).length, 1);
+  assert.ok(text.includes('[web](https://intranet/a.md)'));
   assert.doesNotMatch(text, /skill:\/\/|#toc/);
 });

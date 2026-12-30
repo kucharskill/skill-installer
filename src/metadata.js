@@ -35,7 +35,7 @@ export function frontmatter(text) {
 }
 
 const managedTag =
-  /^skillhub-(source|main|hash|snapshot|name|title|description|category|type|priority|children|related|visible|enabled)$/;
+  /^skillhub-(source|main|hash|snapshot|name|description|category|type|priority|children|related|visible|enabled)$/;
 export function parse(text, overrides = {}) {
   const { doc, body } = frontmatter(text);
   if (overrides.hash && doc.has('metadata'))
@@ -92,17 +92,19 @@ export function parse(text, overrides = {}) {
     ['mandatory', 'high', 'medium', 'low'].includes(priority),
     'Invalid priority for ' + id,
   );
-  for (const key of ['description', 'title']) {
-    if (key in meta)
-      check(
-        typeof meta[key] === 'string' && meta[key].trim(),
-        'Invalid ' + key,
-      );
+  if ('description' in meta) {
+    check(
+      typeof meta.description === 'string' && meta.description.trim(),
+      'Invalid description',
+    );
   }
   return {
     id,
     name,
-    description: meta.description ?? description,
+    description:
+      meta.description && meta.description.trim() !== description.trim()
+        ? description.trimEnd() + ' ' + meta.description.trim()
+        : description,
     meta,
     priority,
     doc,

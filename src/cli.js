@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { Command, CommanderError } from 'commander';
+import { Command, CommanderError, Option } from 'commander';
 import pkg from '../package.json' with { type: 'json' };
 
 const cli = new Command()
@@ -52,7 +52,6 @@ cli
   });
 function options(command) {
   return command
-    .option('--title <text>')
     .option('--description <text>')
     .option('--category <list>')
     .option('--type <type>', 'declare a category with --type category')
@@ -93,6 +92,7 @@ cli
   .action((id) =>
     withSources(root(), async (load) => {
       const items = scan(root());
+      validate(items, false);
       for (const item of id ? [find(items, id)] : items) {
         if (!item.meta.source) continue;
         try {
@@ -135,8 +135,9 @@ cli
   });
 cli
   .command('remove <name>')
-  .description('Move an unreferenced skill to .removed')
-  .action((id) => console.log(remove(root(), id)));
+  .description('Move a skill to .removed')
+  .addOption(new Option('--confirm').hideHelp())
+  .action((id, opts) => console.log(remove(root(), id, opts.confirm)));
 
 cli
   .command('compile')

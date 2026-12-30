@@ -36,7 +36,7 @@ export function rewrite(input, lookup) {
       const address = reference ? definitions.get(node.identifier) : node.url;
       if (
         !address ||
-        (!address.startsWith('skill://skillhub/') &&
+        (!address.startsWith('skill:') &&
           /^(?:[a-z][\w+.-]*:|#|\/)/i.test(address))
       )
         return;
@@ -92,7 +92,7 @@ export function rewrite(input, lookup) {
   return text;
 }
 
-function selection(doc, file, base, limit, warn, authorLines) {
+function selection(doc, file, base, limit, warn) {
   const local = href(file, base).slice(1, -1);
   const groups = doc.groups.map((urls) => {
     const ids = new Set();
@@ -113,9 +113,8 @@ function selection(doc, file, base, limit, warn, authorLines) {
     }
     return ids;
   });
-  if (authorLines <= limit) return [];
+  if (doc.lines <= limit) return [];
   const isSection = (h) =>
-    h.line <= authorLines &&
     !/^(?:table of contents|contents|toc|spis treści|generated table of contents)$/i.test(
       h.title,
     );
@@ -140,16 +139,14 @@ function selection(doc, file, base, limit, warn, authorLines) {
   let needsOutline = !groups.some((group) => covers(group, primary, true));
   const selected = [];
   function include(h, indent) {
-    const show =
-      (isSection(h) || h.line > authorLines) &&
-      (h.depth !== 1 || levels[0].length > 1);
+    const show = isSection(h) && (h.depth !== 1 || levels[0].length > 1);
     if (show) selected.push({ h, indent });
     const next = show ? indent + 1 : indent;
     if (h.depth < primary[0].depth) {
       for (const child of h.children) include(child, next);
       return;
     }
-    const length = Math.min(h.end, authorLines) - h.line + 1;
+    const length = h.end - h.line + 1;
     if (length <= limit) return;
     const children = h.children.filter(isSection);
     if (
@@ -163,17 +160,18 @@ function selection(doc, file, base, limit, warn, authorLines) {
   return needsOutline ? selected : [];
 }
 
-export function contents(input, prefix, file, base, limit, warn, authorLines) {
+export function contents(
+  input,
+  prefix,
+  file,
+  base,
+  limit,
+  warn,
+  navigation = '',
+) {
   const doc = typeof input === 'string' ? documentIndex(input) : input;
-  const selected = selection(
-    doc,
-    file,
-    base,
-    limit,
-    warn,
-    authorLines ?? doc.lines,
-  );
-  if (!selected.length) return prefix + doc.text;
+  const selected = selection(doc, file, base, limit, warn);
+  if (!selected.length) return prefix + navigation + doc.text;
   const eol = doc.text.includes('\r\n') ? '\r\n' : '\n';
   const rows = selected.map(
     ({ h, indent }) =>
@@ -192,14 +190,15 @@ export function contents(input, prefix, file, base, limit, warn, authorLines) {
     [
       title,
       '',
-      'If you only need specific sections, use the line ranges below to read them directly.',
+      'You can read the entire document or use the line ranges below to read individual sections.',
       '',
       ...rows,
       '',
       '---',
       '',
       '',
-    ].join(eol);
+    ].join(eol) +
+    navigation.replaceAll('\n', eol);
   const shift = lineCount(render());
   for (const [i, { h }] of selected.entries())
     rows[i] += shift + h.line + '-' + (shift + h.end);

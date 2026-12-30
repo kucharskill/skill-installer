@@ -1,3 +1,4 @@
+import atomic from 'write-file-atomic';
 import {
   existsSync,
   readFileSync,
@@ -47,6 +48,8 @@ export function validate(items, strict = true, errors = []) {
   const active = new Map(),
     warnings = [];
   const sources = new Map();
+  const file = (item) => (item.dir ? join(item.dir, 'SKILL.md') : item.id);
+  const conflict = (a, b) => ' (' + file(a) + ', ' + file(b) + ')';
   for (const item of items) {
     const { source, main } = item.meta;
     let duplicate = false;
@@ -60,17 +63,19 @@ export function validate(items, strict = true, errors = []) {
       if (duplicate)
         errors.push(
           'Source already added as ' +
-            sources.get(key) +
+            sources.get(key).id +
+            conflict(sources.get(key), item) +
             '. Use update ' +
-            sources.get(key) +
+            sources.get(key).id +
             '.',
         );
-      else sources.set(key, item.id);
+      else sources.set(key, item);
     }
     if (!duplicate && active.has(item.id))
       errors.push(
         'Duplicate skill name: ' +
           item.id +
+          conflict(active.get(item.id), item) +
           '. Choose a different name' +
           (item.meta.source ? ' with --name' : '') +
           '.',
@@ -86,6 +91,10 @@ export function validate(items, strict = true, errors = []) {
       errors.push(
         'Duplicate skill name: ' +
           name +
+          conflict(
+            existing,
+            [...active.values()].find((x) => x.categories.includes(name)),
+          ) +
           ' conflicts with a generated category. Choose another name with --name or rename the category.',
       );
   }
@@ -123,7 +132,7 @@ export function create(root, name, options) {
       description: options.description || 'Describe when to use ' + name + '.',
     }) +
     '---\n\n# ' +
-    (options.title || name) +
+    name +
     '\n';
   const skill = parse(text, options);
   const warnings = validate([...scan(root, { optional: true }), skill], false);
@@ -211,26 +220,52 @@ export function find(items, id) {
   return matches[0];
 }
 
-export function remove(root, id) {
+export function remove(root, id, confirmed = false) {
   const items = scan(root);
+  validate(items, false);
   const item = find(items, id);
-  const users = items.flatMap((x) =>
-    x === item
-      ? []
-      : ['children', 'related']
-          .filter((key) => x[key].includes(item.id))
-          .map((key) => x.id + ' (skillhub-' + key + ')'),
-  );
+  const remaining = items.filter((x) => x !== item);
+  const parents = remaining.filter((x) => x.children.includes(id));
   check(
-    !users.length,
-    'Referenced by ' +
-      users.join(', ') +
-      '. Remove these references before removing ' +
-      item.id +
-      '.',
+    confirmed || !parents.length,
+    'Warning: ' +
+      id +
+      ' is included by ' +
+      parents.map((x) => x.id).join(', ') +
+      '. To remove it and clear references, confirm with: skill-installer --home "' +
+      dirname(root) +
+      '" remove ' +
+      id +
+      ' --confirm',
   );
+  const edits = [];
+  for (const x of remaining) {
+    const path = join(x.dir, 'SKILL.md');
+    let changed = false;
+    for (const key of ['children', 'related']) {
+      if (!x[key].includes(id)) continue;
+      changed = true;
+      x[key] = x[key].filter((name) => name !== id);
+      const field = ['metadata', 'skillhub-' + key];
+      if (x[key].length) x.doc.setIn(field, x[key].join(', '));
+      else x.doc.deleteIn(field);
+    }
+    if (changed)
+      edits.push({ path, before: readFileSync(path), after: render(x) });
+  }
+  validate(remaining, false);
   const dest = safePath(root, '.removed/' + item.id + '-' + randomUUID());
   mkdirSync(dirname(dest), { recursive: true });
-  move(item.dir, dest);
+  const saved = [];
+  try {
+    for (const edit of edits) {
+      atomic.sync(edit.path, edit.after);
+      saved.push(edit);
+    }
+    move(item.dir, dest);
+  } catch (error) {
+    for (const edit of saved) atomic.sync(edit.path, edit.before);
+    throw error;
+  }
   return dest;
 }
