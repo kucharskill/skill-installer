@@ -66,7 +66,12 @@ To change an existing skill, edit its library copy of `SKILL.md`. For example, a
 ```yaml
   skillhub-category: "web, 3d"
   skillhub-children: xstate-v5
+  skillhub-instructions: |
+    Prefer local project configuration.
+    Use the project's installed version.
 ```
+
+Add `skillhub-instructions` to the library copy to put Markdown under **Local instructions** immediately after the compiled YAML. Updates preserve your instructions and ignore this field in upstream files.
 
 Set `skillhub-visible: "false"` on XState if you want to reach it through the guide or category. Rebuild with `compile` or preview registered targets with `compile --dry-run`.
 

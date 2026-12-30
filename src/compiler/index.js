@@ -103,6 +103,11 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
       });
       prefix = '---\n' + stringify(header, { lineWidth: 0 }) + '---\n';
       prefix += '\n';
+      if (item.meta?.instructions)
+        prefix +=
+          '## Local instructions\n\n' +
+          item.meta.instructions.trimEnd() +
+          '\n\n';
       if (item.authorDescription)
         prefix +=
           '**Author description**\n\n' + item.authorDescription + '\n\n';
@@ -162,7 +167,7 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
         200,
         (msg) => warnings.push(msg),
         main ? links(item, all, base, doc.anchors) : '',
-        main && Boolean(item.authorDescription),
+        main && Boolean(item.authorDescription || item.meta?.instructions),
       ),
     );
   }

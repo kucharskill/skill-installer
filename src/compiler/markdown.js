@@ -168,7 +168,7 @@ export function contents(
   limit,
   warn,
   navigation = '',
-  hasAuthorDescription = false,
+  hasIntroduction = false,
 ) {
   const doc = typeof input === 'string' ? documentIndex(input) : input;
   const selected = selection(doc, file, base, limit, warn);
@@ -176,7 +176,7 @@ export function contents(
   if (!selected.length) {
     const first = doc.tree.children[0];
     if (
-      hasAuthorDescription &&
+      hasIntroduction &&
       !navigation &&
       first &&
       first.type !== 'thematicBreak'

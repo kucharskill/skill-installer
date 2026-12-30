@@ -10,6 +10,47 @@ import {
 } from 'node:fs';
 import { fixture } from './fixture.js';
 
+test('local instructions survive upstream updates and count toward TOC lines', (t) => {
+  const { root, dir, run } = fixture(t);
+  const src = join(dir, 'upstream');
+  mkdirSync(src);
+  const file = join(src, 'SKILL.md');
+  writeFileSync(
+    file,
+    '---\nname: demo\ndescription: Demo\nmetadata:\n  skillhub-instructions: Remote\n---\nOriginal\n',
+  );
+  run('add', src);
+  const local = join(root, 'demo', 'SKILL.md');
+  const text = readFileSync(local, 'utf8');
+  assert.doesNotMatch(text, /skillhub-instructions/);
+  writeFileSync(
+    local,
+    text.replace(
+      'metadata:',
+      'metadata:\n  skillhub-instructions: |\n    - First\n    - Second',
+    ),
+  );
+  const out = join(
+    run('compile').match(/Temporary output: (.+)/)[1],
+    'skills',
+    'demo',
+    'SKILL.md',
+  );
+  const intro = '## Local instructions\n\n- First\n- Second\n\n';
+  assert.ok(readFileSync(out, 'utf8').includes(intro + '---\n\nOriginal'));
+  appendFileSync(
+    file,
+    'Body\n'.repeat(210) + '\n## Setup\n\n## Usage\n\n## Checks\n',
+  );
+  run('update', 'demo');
+  const result = readFileSync(out, 'utf8');
+  assert.ok(result.includes(intro + '## Generated table of contents'));
+  assert.doesNotMatch(result, /skillhub-instructions|Remote/);
+  const line = Number(result.match(/\[Setup\].*lines (\d+)/)[1]);
+  assert.equal(result.split('\n')[line - 1], '## Setup');
+  assert.match(run('compile'), /0 changes/);
+});
+
 test('shared hidden skill, categories, links, TOC and output protection', (t) => {
   const { root, run } = fixture(t);
   run('create', 'xstate', '--visible', 'false');
