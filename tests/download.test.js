@@ -36,7 +36,7 @@ import { hash } from '../src/files.js';
 import { add } from '../src/library.js';
 
 const sample = '---\nname: demo\ndescription: Hello\n---\nBody\n';
-test('safe updates preserve local edits and tags', (t) => {
+test('changed sources replace local edits and preserve installer tags', (t) => {
   const { dir, root, run } = fixture(t);
   const file = join(dir, 'SKILL.md');
   writeFileSync(file, sample);
@@ -52,23 +52,21 @@ test('safe updates preserve local edits and tags', (t) => {
   );
   run('add', source, '--priority', 'high');
   const imported = readFileSync(join(root, 'demo', 'SKILL.md'), 'utf8');
-  assert.doesNotMatch(imported, /skillhub-title/);
+  assert.doesNotMatch(imported, /skillhub-title|skillhub-snapshot/);
   assert.doesNotMatch(imported, /skillhub-revision/);
   assert.match(run('update'), /unchanged/);
   writeFileSync(original, sample + 'v2');
   run('update');
   const local = join(root, 'demo', 'SKILL.md');
   assert.match(readFileSync(local, 'utf8'), /skillhub-priority: high[\s\S]*v2/);
-  writeFileSync(
-    local,
-    sample.replace(
-      '---\nBody',
-      'metadata:\n  skillhub-source: ' + source + '\n---\nEdited',
-    ),
-  );
-  writeFileSync(original, sample + 'v3');
-  assert.throws(() => run('update'), /Local changes/);
+  writeFileSync(local, readFileSync(local, 'utf8').replace('Body', 'Edited'));
+  assert.match(run('update'), /unchanged/);
   assert.match(readFileSync(local, 'utf8'), /Edited/);
+  writeFileSync(original, sample + 'v3');
+  run('update');
+  const refreshed = readFileSync(local, 'utf8');
+  assert.match(refreshed, /skillhub-priority: high[\s\S]*Body\nv3/);
+  assert.doesNotMatch(refreshed, /Edited|skillhub-snapshot/);
 });
 test('HTTP ZIP shared across two paths, invalid paths refused', async (t) => {
   const { root, dir } = fixture(t);

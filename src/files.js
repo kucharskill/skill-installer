@@ -44,15 +44,13 @@ export function files(root, dir = root, all = false) {
     });
 }
 
-export function inventory(
-  dir,
-  { all = false, skip, load = readFileSync } = {},
-) {
-  return files(dir, dir, all)
-    .filter((p) => p !== skip)
-    .map((p) => [p.split(sep).join('/'), hash(load(join(dir, p)))]);
+export function treeHash(dir) {
+  const entries = files(dir).map((p) => [
+    p.split(sep).join('/'),
+    hash(readFileSync(join(dir, p))),
+  ]);
+  return hash(JSON.stringify(entries));
 }
-export const treeHash = (dir) => hash(JSON.stringify(inventory(dir)));
 
 export function move(from, to) {
   for (let attempt = 0; ; attempt++) {

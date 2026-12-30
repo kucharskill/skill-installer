@@ -35,7 +35,7 @@ export function frontmatter(text) {
 }
 
 const managedTag =
-  /^skillhub-(source|main|hash|snapshot|name|description|instructions|category|type|priority|children|related|visible|enabled)$/;
+  /^skillhub-(source|main|hash|name|description|instructions|category|type|priority|children|related|visible|enabled)$/;
 export function parse(text, overrides = {}) {
   const { doc, body } = frontmatter(text);
   if (overrides.hash && doc.has('metadata'))
@@ -44,7 +44,6 @@ export function parse(text, overrides = {}) {
         typeof key === 'string' &&
         key.startsWith('skillhub-') &&
         (!managedTag.test(key) ||
-          key === 'skillhub-snapshot' ||
           key === 'skillhub-instructions' ||
           key === 'skillhub-name')
       )

@@ -12,15 +12,7 @@ import { pathKey } from './home.js';
 import { stringify } from 'yaml';
 import { randomUUID } from 'node:crypto';
 import { parse, render, check, slug } from './metadata.js';
-import {
-  hash,
-  files,
-  inventory,
-  move,
-  safePath,
-  replaceDir,
-  inside,
-} from './files.js';
+import { files, move, safePath, replaceDir, inside } from './files.js';
 
 export function scan(root, { optional = false, errors } = {}) {
   if (optional && !existsSync(root)) return [];
@@ -157,9 +149,7 @@ export function add(
     'Source and library must be separate',
   );
   const text = readFileSync(path, 'utf8');
-  const meta = { source: dir, ...options };
-  delete meta.snapshot;
-  const item = parse(text, meta);
+  const item = parse(text, { source: dir, ...options });
   const items = current.filter((x) => x.dir !== previous?.dir);
   const warnings = validate([...items, item], false);
   if (item.doc.getIn(['metadata', 'source']) === 'skillhub')
@@ -174,10 +164,6 @@ export function add(
         previous.id +
         ' to keep the current name.',
     );
-    check(
-      previous.meta.snapshot === snapshot(previous.dir),
-      'Local changes in ' + previous.id,
-    );
     dest = previous.dir;
   }
   const paths = files(dir);
@@ -191,27 +177,12 @@ export function add(
         mkdirSync(dirname(to), { recursive: true });
         copyFileSync(join(dir, p), to);
       }
-      const target = join(stage, 'SKILL.md');
-      writeFileSync(target, render(item));
-      item.doc.setIn(['metadata', 'skillhub-snapshot'], snapshot(stage));
-      writeFileSync(target, render(item));
+      writeFileSync(join(stage, 'SKILL.md'), render(item));
     },
     !!previous,
   );
   if (previous) current[current.indexOf(previous)] = { ...item, dir: dest };
   return { id: item.id, warnings };
-}
-
-function snapshot(dir) {
-  const item = parse(readFileSync(join(dir, 'SKILL.md'), 'utf8'));
-  for (const key of Object.keys(item.doc.toJS().metadata ?? {}))
-    if (key.startsWith('skillhub-')) item.doc.deleteIn(['metadata', key]);
-  return hash(
-    JSON.stringify([
-      render(item),
-      inventory(dir, { all: true, skip: 'SKILL.md' }),
-    ]),
-  );
 }
 
 export function find(items, id) {
