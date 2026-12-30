@@ -70,7 +70,6 @@ export function included(item, all) {
 
 export function nativeDescription(item, all, onInclude) {
   let text = item.description;
-  if (!item.members && item.categories.length) return text;
   for (const [i, id] of included(item, all).entries()) {
     const next = i
       ? text + ', ' + id

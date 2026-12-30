@@ -115,7 +115,7 @@ test('tree uses the agent placement and native description rules without publish
   assert.match(compact, /quiet \(native, AGENTS, high, local\)/);
   assert.match(compact, /└─ Related: parent/);
   assert.match(compact, /helper \(hidden, described, local\)/);
-  assert.match(compact, /hidden \(hidden, listed, described in web, local\)/);
+  assert.match(compact, /hidden \(hidden, listed, described, described in web, local\)/);
   assert.doesNotMatch(compact, /medium|updated: |T\d\d:\d\d/);
   assert.throws(() => run('--verbose', 'remove', 'off'), /Use --verbose with/);
   const tree = run('--installed-skills', '--verbose');

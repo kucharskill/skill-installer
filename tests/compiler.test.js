@@ -9,6 +9,22 @@ import {
   existsSync,
 } from 'node:fs';
 import { fixture } from './fixture.js';
+import { nativeDescription } from '../src/compiler/catalog.js';
+
+test('a categorized parent appends whole child names up to 1024 characters', () => {
+  const suffix = ' Also includes: first.';
+  const description = 'A'.repeat(1024 - suffix.length);
+  const parent = {
+    dir: 'parent',
+    categories: ['web'],
+    children: ['first', 'second'],
+    description,
+  };
+  const all = new Map([['first', {}], ['second', {}]]);
+  assert.equal(nativeDescription(parent, all), description + suffix);
+  parent.description += 'A';
+  assert.equal(nativeDescription(parent, all), parent.description);
+});
 
 test('local instructions survive upstream updates and count toward TOC lines', (t) => {
   const { root, dir, run } = fixture(t);
@@ -95,7 +111,8 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
     text,
     /Generated table of contents[\s\S]+## Included skills[\s\S]+## Categories[\s\S]+# games/,
   );
-  assert.doesNotMatch(text, /Also includes/);
+  assert.match(text, /^description: .*Also includes: xstate\./m);
+  assert.match(web, /^description: .*\bxstate\b/m);
   assert.match(
     readFileSync(hidden, 'utf8'),
     /## Parent skills[\s\S]+\[games\]/,

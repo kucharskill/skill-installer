@@ -60,8 +60,9 @@ How visibility works
   then Standalone skills. Includes lists names only, nesting children in [].
   Repeated names may be summarized. A category without a definition is
   generated while members exist. Removing its definition keeps memberships.
-  Native parent and category descriptions append included names if they fit
-  in 1024 characters. Ordinary category members retain their own description.
+  Native descriptions list children even when the parent belongs to a
+  category. Categories list members and their children. Both append whole
+  names, including hidden skills, until the next would exceed 1024 characters.
   Documents link back to categories and parents. Duplicate links appear once.
 
 Reading --installed-skills
@@ -81,7 +82,7 @@ Reading --installed-skills
   description of X   Name appended to the native description of X
   related: X         Optional link in the document, no parent relationship
   Example: a hidden tailwindcss-3 under tailwindcss in webdev can appear
-  in the webdev listing and description, with a link in tailwindcss.`;
+  in the webdev listing and in both the webdev and tailwindcss descriptions.`;
 
 function reference(helper) {
   const lines = ['Library tags under metadata (YAML)'];
