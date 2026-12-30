@@ -31,10 +31,6 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
           item.description.length +
           ')',
       );
-    if (!item.dir)
-      warnings.push(
-        'Generated category without a custom description: ' + item.id,
-      );
   }
 
   const paths = new Map(),

@@ -113,7 +113,7 @@ test('global rules supplement visible and hidden skills independently of the cat
 });
 
 test('categories deduplicate individual links only in the agent file', (t) => {
-  const { run } = fixture(t);
+  const { run, root } = fixture(t);
   run(
     'create',
     'helper',
@@ -133,6 +133,7 @@ test('categories deduplicate individual links only in the agent file', (t) => {
     'helper',
   );
   run('create', 'review', '--priority', 'mandatory', '--category', 'writing');
+  assert.deepEqual(refresh(root, { dryRun: true })[0].warnings, []);
   const base = run('compile').match(/Temporary output: (.+)/)[1];
   const agent = readFileSync(join(base, 'AGENTS.md'), 'utf8');
   const [mandatory, categories] = agent.split('### Categories');
