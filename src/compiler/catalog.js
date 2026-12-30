@@ -113,7 +113,7 @@ export function catalogSummary(item, all, { currentId, mentioned } = {}) {
   }
   const names = [...roots].map((id) => {
     const children = groups.get(id);
-    if (summary) return children?.length ? id + ' and its children' : id;
+    if (summary) return id;
     return children?.length
       ? name(id) + ' [' + children.map(name).join(', ') + ']'
       : name(id);
@@ -132,7 +132,7 @@ export function catalogEntry(item, all, base, { currentId, summary } = {}) {
     '](' +
     href(item.output, base) +
     ')' +
-    (currentId && !item.dir ? '' : ' ' + label(item.description));
+    (item.dir ? ' ' + label(item.description) : '');
   return list ? row + '\n  With: ' + list + '.' : row;
 }
 

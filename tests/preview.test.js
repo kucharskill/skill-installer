@@ -174,7 +174,8 @@ test('a fully listed category names the parent without repeating its children', 
   );
   const base = run('compile').match(/Temporary output: (.+)/)[1];
   const agent = readFileSync(join(base, 'AGENTS.md'), 'utf8');
-  assert.match(agent, /\[writing\].*\n  With: editor and its children\./);
+  assert.match(agent, /\[writing\]\(<[^>]+>\)\n  With: editor\./);
+  assert.doesNotMatch(agent, /This main skill consists|and its children/);
   assert.equal(agent.match(/\bhelper\b/g).length, 1);
 });
 
