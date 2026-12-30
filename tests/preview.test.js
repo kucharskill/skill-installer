@@ -199,7 +199,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
     );
     assert.match(
       preview,
-      /Mandatory skills[\s\S]*\[demo\][\s\S]*Categories[\s\S]*\[tools\]/,
+      /Mandatory skills\s+For matching tasks, you MUST read and follow the mandatory skills before acting\.\s+- \[demo\][\s\S]*Categories[\s\S]*\[tools\]/,
     );
     assert.match(preview, /Includes demo\./);
     assert.doesNotMatch(preview, /demo \(mandatory\)/);

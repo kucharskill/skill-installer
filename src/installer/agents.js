@@ -36,9 +36,10 @@ export function section(all, base) {
     '',
     'Read a local skill before acting when its description matches your task. Choose between alternatives by comparing their descriptions.',
   );
-  function group(title, items) {
+  function group(title, items, instruction) {
     if (!items.length) return;
     rows.push('', '### ' + title, '');
+    if (instruction) rows.push(instruction, '');
     for (const item of items) {
       rows.push(catalogEntry(item, all, base, { mentioned }));
       mentioned.add(item.id);
@@ -49,6 +50,7 @@ export function section(all, base) {
   group(
     'Mandatory skills',
     visible.filter((x) => x.priority === 'mandatory'),
+    'For matching tasks, you MUST read and follow the mandatory skills before acting.',
   );
   group(
     'Categories',
