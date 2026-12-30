@@ -83,6 +83,20 @@ export function nativeDescription(item, all) {
   return text === item.description ? text : text + '.';
 }
 
+export function catalogEntry(item, all, base, currentId) {
+  const names = included(item, all)
+    .filter((id) => id !== currentId)
+    .map((id) => id + ' (' + all.get(id).priority + ')');
+  const row =
+    '- [' +
+    item.id +
+    '](' +
+    href(item.output, base) +
+    ')' +
+    (currentId && !item.dir ? '' : ' ' + label(item.description));
+  return names.length ? row + '\n  Includes ' + names.join(', ') + '.' : row;
+}
+
 export function links(item, all, base, anchors) {
   const seen = new Set([item.id]);
   const blocks = [];
@@ -92,10 +106,18 @@ export function links(item, all, base, anchors) {
       const target = all.get(id);
       if (!target || seen.has(id)) continue;
       seen.add(id);
-      const detail = intro
-        ? ' (' + target.priority + ') ' + label(target.description)
-        : '';
-      rows.push('- [' + id + '](' + href(target.output, base) + ')' + detail);
+      rows.push(
+        intro
+          ? '- [' +
+              id +
+              '](' +
+              href(target.output, base) +
+              ') (' +
+              target.priority +
+              ') ' +
+              label(target.description)
+          : catalogEntry(target, all, base, item.id),
+      );
     }
     if (!rows.length) return;
     const heading = !item.dir

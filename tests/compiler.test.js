@@ -46,6 +46,11 @@ test('shared hidden skill, categories, links, TOC and output protection', (t) =>
     /# webdev\n\nThis main skill consists of the following skills\.\n\n- \[app\]/,
   );
   assert.doesNotMatch(web, /## Included skills/);
+  assert.match(
+    text,
+    /\[3d\]\(<[^\n]+>\)\n  Includes xstate \(medium\)\.\n- \[webdev\]/,
+  );
+  assert.doesNotMatch(text, /This main skill consists/);
   const row = text.match(/#setup>\), lines (\d+)/);
   assert.equal(text.split('\n')[Number(row[1]) - 1], '## Setup');
   assert.match(
@@ -103,12 +108,14 @@ test('category presentation, deduplication and fallback when empty', (t) => {
 test('append distinct descriptions and deduplicate reverse links', (t) => {
   const { root, run } = fixture(t);
   run('create', 'web', '--type', 'category', '--children', 'item');
-  run('create', 'item', '--category', 'web', '--description', 'Original.');
+  run('create', 'item', '--category', 'web,solo', '--description', 'Original.');
   const file = join(root, 'item', 'SKILL.md');
   const source = readFileSync(file, 'utf8');
   const out = run('compile').match(/Temporary output: (.+)/)[1];
   const read = () => readFileSync(join(out, 'skills/item/SKILL.md'), 'utf8');
   assert.equal(read().split('[web]').length, 2);
+  assert.match(read(), /Describe when to use web\./);
+  assert.doesNotMatch(read(), /Includes |This main skill consists/);
   assert.doesNotMatch(read(), /Original\. Original\./);
   writeFileSync(
     file,
@@ -119,4 +126,34 @@ test('append distinct descriptions and deduplicate reverse links', (t) => {
   );
   run('compile');
   assert.match(read(), /description: Original\. Extra\./);
+});
+
+test('reverse links list other skills with priorities and leave the agent list intact', (t) => {
+  const { run } = fixture(t);
+  run('create', 'web', '--type', 'category', '--description', 'Web tools.');
+  run(
+    'create',
+    'guide',
+    '--children',
+    'item,other,missing',
+    '--description',
+    'Guide tools.',
+  );
+  run('create', 'item', '--category', 'web', '--visible', 'false');
+  run('create', 'other', '--priority', 'high', '--category', 'web');
+  const out = run('compile').match(/Temporary output: (.+)/)[1];
+  const text = readFileSync(join(out, 'skills/_assets/item/index.md'), 'utf8');
+  assert.match(
+    text,
+    /## Categories\n\n- \[web\].* Web tools\.\n  Includes other \(high\)\./,
+  );
+  assert.match(
+    text,
+    /## Parent skills\n\n- \[guide\].* Guide tools\.\n  Includes other \(high\)\./,
+  );
+  assert.doesNotMatch(text, /item \(medium\)|missing/);
+  assert.match(
+    readFileSync(join(out, 'AGENTS.md'), 'utf8'),
+    /Includes other \(high\), item \(medium\)\./,
+  );
 });

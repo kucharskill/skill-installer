@@ -1,5 +1,4 @@
-import { included } from '../compiler/catalog.js';
-import { href, label } from '../compiler/markdown.js';
+import { catalogEntry, included } from '../compiler/catalog.js';
 import { check } from '../metadata.js';
 
 const start = '<!-- SKILL_INSTALLER_START -->',
@@ -18,25 +17,7 @@ export function section(all, base) {
   function group(title, items) {
     if (!items.length) return;
     rows.push('', '### ' + title, '');
-    for (const item of items) {
-      const names = included(item, all);
-      rows.push(
-        '- [' +
-          item.id +
-          '](' +
-          href(item.output, base) +
-          ') ' +
-          label(item.description),
-      );
-      if (names.length)
-        rows.push(
-          '  Includes ' +
-            names
-              .map((id) => id + ' (' + all.get(id).priority + ')')
-              .join(', ') +
-            '.',
-        );
-    }
+    for (const item of items) rows.push(catalogEntry(item, all, base));
   }
   group(
     'Mandatory skills',
