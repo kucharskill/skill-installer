@@ -112,7 +112,7 @@ test('global rules supplement visible and hidden skills independently of the cat
   assert.doesNotMatch(read(), /### parent/);
 });
 
-test('categories deduplicate individual links only in the agent file', (t) => {
+test('categories deduplicate previous entries and children only in the agent file', (t) => {
   const { run, root } = fixture(t);
   run(
     'create',
@@ -133,6 +133,7 @@ test('categories deduplicate individual links only in the agent file', (t) => {
     'helper',
   );
   run('create', 'review', '--priority', 'mandatory', '--category', 'writing');
+  run('create', 'proofreading', '--category', 'other,writing');
   assert.deepEqual(refresh(root, { dryRun: true })[0].warnings, []);
   const base = run('compile').match(/Temporary output: (.+)/)[1];
   const agent = readFileSync(join(base, 'AGENTS.md'), 'utf8');
@@ -142,17 +143,20 @@ test('categories deduplicate individual links only in the agent file', (t) => {
     /\[editor\].*Describe when to use editor\.\s+Includes helper\./,
   );
   assert.match(mandatory, /\[review\]/);
-  assert.doesNotMatch(categories, /editor|review|Standalone skills/);
-  assert.equal(
-    categories.match(/Includes helper and skills listed individually above\./g)
-      .length,
-    2,
+  assert.doesNotMatch(categories, /editor|review|helper|Standalone skills/);
+  assert.match(categories, /\[extra\].*\n  Includes skills listed above\./);
+  assert.match(
+    categories,
+    /\[other\].*\n  Includes proofreading and skills listed above\./,
   );
-  assert.match(categories, /\[extra\].*\n  Includes helper\./);
+  assert.match(
+    categories,
+    /\[writing\].*\n  Includes proofreading and skills listed above\./,
+  );
   const writing = readFileSync(join(base, 'skills/writing/SKILL.md'), 'utf8');
   for (const id of ['editor', 'review', 'helper'])
     assert.ok(writing.includes('[' + id + ']('));
-  assert.doesNotMatch(writing, /listed individually above/);
+  assert.doesNotMatch(writing, /listed above/);
 });
 
 test('preview respects absolute paths and leaves target and agent untouched', (t) => {
@@ -178,7 +182,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
       preview,
       /Mandatory skills[\s\S]*\[demo\][\s\S]*Categories[\s\S]*\[tools\]/,
     );
-    assert.match(preview, /Includes skills listed individually above\./);
+    assert.match(preview, /Includes skills listed above\./);
     assert.doesNotMatch(preview, /demo \(mandatory\)/);
     assert.ok(!existsSync(target));
     assert.equal(readFileSync(agent, 'utf8'), original);

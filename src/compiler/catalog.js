@@ -89,10 +89,10 @@ function priorityLabel({ priority }) {
     : '';
 }
 
-export function catalogEntry(item, all, base, { currentId, individual } = {}) {
+export function catalogEntry(item, all, base, { currentId, mentioned } = {}) {
   const ids = included(item, all).filter((id) => id !== currentId);
   const listed = new Set(
-    ids.filter((id) => !item.members || !individual?.has(id)),
+    ids.filter((id) => !item.members || !mentioned?.has(id)),
   );
   const name = (id) => id + priorityLabel(all.get(id));
   const groups = new Map();
@@ -126,7 +126,7 @@ export function catalogEntry(item, all, base, { currentId, individual } = {}) {
     (currentId && !item.dir ? '' : ' ' + label(item.description));
   let list = names.join(', ');
   if (listed.size < ids.length)
-    list += (list ? ' and ' : '') + 'skills listed individually above';
+    list += (list ? ' and ' : '') + 'skills listed above';
   return list ? row + '\n  Includes ' + list + '.' : row;
 }
 
