@@ -162,6 +162,7 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
         200,
         (msg) => warnings.push(msg),
         main ? links(item, all, base, doc.anchors) : '',
+        main && Boolean(item.authorDescription),
       ),
     );
   }

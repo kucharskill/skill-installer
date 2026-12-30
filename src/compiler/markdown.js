@@ -168,11 +168,22 @@ export function contents(
   limit,
   warn,
   navigation = '',
+  hasAuthorDescription = false,
 ) {
   const doc = typeof input === 'string' ? documentIndex(input) : input;
   const selected = selection(doc, file, base, limit, warn);
-  if (!selected.length) return prefix + navigation + doc.text;
   const eol = doc.text.includes('\r\n') ? '\r\n' : '\n';
+  if (!selected.length) {
+    const first = doc.tree.children[0];
+    if (
+      hasAuthorDescription &&
+      !navigation &&
+      first &&
+      first.type !== 'thematicBreak'
+    )
+      prefix += '---' + eol + eol;
+    return prefix + navigation + doc.text;
+  }
   const rows = selected.map(
     ({ h, indent }) =>
       '  '.repeat(indent) +

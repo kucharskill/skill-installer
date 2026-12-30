@@ -62,6 +62,22 @@ test('explicit aliases, encoded Polish fragments, references and HTML', () => {
   );
   assert.ok(!index.anchors.has('bad') && !index.anchors.has('comment'));
 });
+test('separate the author description only from unseparated body text', () => {
+  const prefix = '**Author description**\n\nExample.\n\n';
+  const render = (text, navigation = '') =>
+    contents(text, prefix, 'SKILL.md', 'C:/agent', 1, null, navigation, true);
+  assert.equal(render('Body'), prefix + '---\n\nBody');
+  assert.equal(render('---\n\nBody'), prefix + '---\n\nBody');
+  assert.equal(render(''), prefix);
+  assert.equal(
+    render('Body', '## Categories\n\n'),
+    prefix + '## Categories\n\nBody',
+  );
+  assert.ok(
+    render(sections).startsWith(prefix + '## Generated table of contents'),
+  );
+});
+
 test('final ranges include prefix, TOC, nested sections and final line', () => {
   const input =
     '# Document\r\n## First\r\n### Detail\r\nText\r\n## Second\r\n## Last\r\nEnd\r\n';
