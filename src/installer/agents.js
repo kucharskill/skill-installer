@@ -3,19 +3,9 @@ import { check } from '../metadata.js';
 
 const start = '<!-- SKILL_INSTALLER_START -->',
   end = '<!-- SKILL_INSTALLER_END -->';
-function agentEntry(item) {
-  return item.showChildren === false ? { ...item, children: [] } : item;
-}
 
 export function agentGroups(all) {
-  const visible = [...all.values()]
-    .filter((x) => x.visible)
-    .map((item) => {
-      const entry = agentEntry(item);
-      return item.members
-        ? { ...entry, members: item.members.map(agentEntry) }
-        : entry;
-    });
+  const visible = [...all.values()].filter((x) => x.visible);
   const categories = visible.filter((x) => x.members);
   const listed = new Set(categories.flatMap((x) => included(x, all)));
   const mentioned = new Set();

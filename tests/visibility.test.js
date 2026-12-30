@@ -100,7 +100,6 @@ test('tree uses the agent placement and native description rules without publish
   make('rules', { visible: false, 'global-rules': true });
   make('quiet', {
     children: 'helper',
-    'show-children': false,
     priority: 'high',
     related: 'parent',
   });
@@ -114,7 +113,7 @@ test('tree uses the agent placement and native description rules without publish
   assert.match(compact, /parent \(native, AGENTS, .*mandatory, local\)/);
   assert.match(compact, /quiet \(native, AGENTS, high, local\)/);
   assert.match(compact, /└─ Related: parent/);
-  assert.match(compact, /helper \(hidden, described, local\)/);
+  assert.match(compact, /helper \(hidden, listed, described, local\)/);
   assert.match(compact, /hidden \(hidden, listed, described, described in web, local\)/);
   assert.doesNotMatch(compact, /medium|updated: |T\d\d:\d\d/);
   assert.throws(() => run('--verbose', 'remove', 'off'), /Use --verbose with/);
@@ -125,7 +124,7 @@ test('tree uses the agent placement and native description rules without publish
   assert.match(tree, /child: hidden \(hidden: _assets; With: parent/);
   assert.match(
     tree,
-    /helper \(hidden: _assets; not named in section; description of quiet/,
+    /helper \(hidden: _assets; With: quiet; description of quiet/,
   );
   assert.match(tree, /off \(disabled, library only/);
   assert.match(tree, /rules \(hidden: _assets; section: global rules/);
@@ -137,7 +136,7 @@ test('tree uses the agent placement and native description rules without publish
   assert.ok(existsSync(file('off')));
   const preview = run('compile', '--dry-run');
   assert.match(preview, /With: hidden/);
-  assert.doesNotMatch(preview, /With: helper/);
+  assert.match(preview, /With: helper/);
   writeFileSync(
     join(dir, 'config.json'),
     JSON.stringify({ targets: [{ target: join(dir, 'target') }] }),

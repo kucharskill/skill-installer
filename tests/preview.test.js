@@ -418,22 +418,24 @@ test('removing the origin tag releases a folder even when its skill disappears',
   assert.equal(readFileSync(file, 'utf8'), text);
 });
 
-test('show-children hides only agent list entries for standalone and categorized parents', (t) => {
+test('standalone and categorized parents list hidden children in the agent file', (t) => {
   const { run, root } = fixture(t);
   run('create', 'guide', '--visible', 'false');
   run('create', 'parent', '--children', 'guide');
   run('create', 'sibling', '--category', 'tools');
   const file = join(root, 'parent', 'SKILL.md');
   const skill = frontmatter(readFileSync(file, 'utf8'));
-  skill.doc.setIn(['metadata', 'skillhub-show-children'], false);
   for (const categorized of [false, true]) {
     if (categorized)
       skill.doc.setIn(['metadata', 'skillhub-category'], 'tools');
     writeFileSync(file, render(skill));
     const base = run('compile').match(/Temporary output: (.+)/)[1];
     const read = (path) => readFileSync(join(base, path), 'utf8');
-    assert.doesNotMatch(read('AGENTS.md'), /guide/);
-    assert.match(read('AGENTS.md'), /parent/);
+    assert.match(
+      read('AGENTS.md'),
+      categorized ? /parent \[guide\]/ : /With: guide\./,
+    );
+    assert.doesNotMatch(read('AGENTS.md'), /\[guide\]\(/);
     assert.match(read('skills/parent/SKILL.md'), /\[guide\]\(/);
     assert.match(read('skills/_assets/guide/index.md'), /\[parent\]\(/);
     if (categorized)
@@ -442,11 +444,4 @@ test('show-children hides only agent list entries for standalone and categorized
         /With: parent \[guide\]/,
       );
   }
-  skill.doc.setIn(['metadata', 'skillhub-show-children'], 'true');
-  writeFileSync(file, render(skill));
-  const base = run('compile').match(/Temporary output: (.+)/)[1];
-  assert.match(
-    readFileSync(join(base, 'AGENTS.md'), 'utf8'),
-    /parent \[guide\]/,
-  );
 });

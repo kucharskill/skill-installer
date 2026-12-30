@@ -122,7 +122,6 @@ export function parse(text, overrides = {}) {
     enabled: flag('enabled'),
     globalRules: flag('global-rules', false),
     visible: flag('visible'),
-    showChildren: flag('show-children'),
     categories: list('category'),
     children: list('children'),
     related: list('related'),

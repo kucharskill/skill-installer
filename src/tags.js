@@ -37,10 +37,7 @@ export const tags = {
   },
   children: {
     arg: 'list',
-    text: 'Link component skills in Included skills with Parent skills backlinks. Children keep their own visibility. Child cycles are invalid.',
-  },
-  'show-children': {
-    text: 'false omits child names from this parent’s With: list in the agent section only. Document links and native descriptions remain. Default true.',
+    text: 'Link component skills in Included skills with Parent skills backlinks. Agent lists name even hidden children under their parent. Children keep their own native visibility. Child cycles are invalid.',
   },
   related: {
     arg: 'list',
