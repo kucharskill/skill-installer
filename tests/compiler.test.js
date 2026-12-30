@@ -195,6 +195,33 @@ test('separate author descriptions and deduplicate reverse links', (t) => {
   assert.doesNotMatch(generated, /Describe when to use web/);
 });
 
+test('included and related entries use the target YAML description with children', (t) => {
+  const { run } = fixture(t);
+  run('create', 'hidden', '--visible', 'false');
+  run(
+    'create',
+    'guide',
+    '--category',
+    'web',
+    '--children',
+    'hidden',
+    '--description',
+    'Guide tools.',
+  );
+  run('create', 'parent', '--children', 'guide');
+  run('create', 'peer', '--related', 'guide');
+  const out = run('compile').match(/Temporary output: (.+)/)[1];
+  const read = (id) => readFileSync(join(out, 'skills', id, 'SKILL.md'), 'utf8');
+  const description = 'Guide tools. With: hidden.';
+  assert.ok(read('guide').includes('description: "' + description + '"'));
+  for (const id of ['web', 'parent', 'peer']) {
+    const row = read(id)
+      .split('\n')
+      .find((line) => line.startsWith('- [guide]'));
+    assert.equal(row?.split('>) ')[1], description, id);
+  }
+});
+
 test('reverse links list other skills with priorities and leave the agent list intact', (t) => {
   const { run } = fixture(t);
   run('create', 'web', '--type', 'category', '--description', 'Web tools.');

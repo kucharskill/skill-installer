@@ -63,6 +63,7 @@ How visibility works
   Native descriptions list children even when the parent belongs to a
   category. Categories list members and their children. Both append whole
   names, including hidden skills, until the next would exceed 1024 characters.
+  Included skills and Other related skills show the same descriptions as YAML.
   Documents link back to categories and parents. Duplicate links appear once.
 
 Reading --installed-skills

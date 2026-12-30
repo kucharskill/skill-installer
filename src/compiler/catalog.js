@@ -154,7 +154,7 @@ export function links(item, all, base, anchors) {
               ')' +
               priorityLabel(target) +
               ' ' +
-              label(target.description)
+              label(nativeDescription(target, all))
           : catalogEntry(target, all, base, { currentId: item.id }),
       );
     }
