@@ -91,9 +91,9 @@ function priorityLabel({ priority }) {
 
 export function catalogEntry(item, all, base, { currentId, mentioned } = {}) {
   const ids = included(item, all).filter((id) => id !== currentId);
-  const listed = new Set(
-    ids.filter((id) => !item.members || !mentioned?.has(id)),
-  );
+  const remaining = ids.filter((id) => !item.members || !mentioned?.has(id));
+  const summary = remaining.length === 0;
+  const listed = new Set(summary ? ids : remaining);
   const name = (id) => id + priorityLabel(all.get(id));
   const groups = new Map();
   for (const member of item.members ?? []) {
@@ -113,6 +113,7 @@ export function catalogEntry(item, all, base, { currentId, mentioned } = {}) {
   }
   const names = [...roots].map((id) => {
     const children = groups.get(id);
+    if (summary) return children?.length ? id + ' and its children' : id;
     return children?.length
       ? name(id) + ' [' + children.map(name).join(', ') + ']'
       : name(id);

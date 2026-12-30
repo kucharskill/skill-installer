@@ -143,8 +143,8 @@ test('categories deduplicate previous entries and children only in the agent fil
     /\[editor\].*Describe when to use editor\.\s+Includes helper\./,
   );
   assert.match(mandatory, /\[review\]/);
-  assert.doesNotMatch(categories, /editor|review|helper|Standalone skills/);
-  assert.match(categories, /\[extra\].*\n  Includes skills listed above\./);
+  assert.doesNotMatch(categories, /editor|review|Standalone skills/);
+  assert.match(categories, /\[extra\].*\n  Includes helper\./);
   assert.match(
     categories,
     /\[other\].*\n  Includes proofreading and skills listed above\./,
@@ -157,6 +157,25 @@ test('categories deduplicate previous entries and children only in the agent fil
   for (const id of ['editor', 'review', 'helper'])
     assert.ok(writing.includes('[' + id + ']('));
   assert.doesNotMatch(writing, /listed above/);
+});
+
+test('a fully listed category names the parent without repeating its children', (t) => {
+  const { run } = fixture(t);
+  run('create', 'helper', '--visible', 'false', '--category', 'writing');
+  run(
+    'create',
+    'editor',
+    '--priority',
+    'mandatory',
+    '--category',
+    'writing',
+    '--children',
+    'helper',
+  );
+  const base = run('compile').match(/Temporary output: (.+)/)[1];
+  const agent = readFileSync(join(base, 'AGENTS.md'), 'utf8');
+  assert.match(agent, /\[writing\].*\n  Includes editor and its children\./);
+  assert.equal(agent.match(/\bhelper\b/g).length, 1);
 });
 
 test('preview respects absolute paths and leaves target and agent untouched', (t) => {
@@ -182,7 +201,7 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
       preview,
       /Mandatory skills[\s\S]*\[demo\][\s\S]*Categories[\s\S]*\[tools\]/,
     );
-    assert.match(preview, /Includes skills listed above\./);
+    assert.match(preview, /Includes demo\./);
     assert.doesNotMatch(preview, /demo \(mandatory\)/);
     assert.ok(!existsSync(target));
     assert.equal(readFileSync(agent, 'utf8'), original);
