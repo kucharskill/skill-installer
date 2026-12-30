@@ -7,7 +7,7 @@ import { commandHelp } from './help.js';
 import { installedSkills } from './tree.js';
 
 const cli = new Command()
-  .name(pkg.name)
+  .name(Object.keys(pkg.bin)[0])
   .description(pkg.description)
   .version(pkg.version)
   .configureHelp({ showGlobalOptions: true })

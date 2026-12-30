@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import pkg from '../package.json' with { type: 'json' };
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const bin = join(root, pkg.bin[pkg.name]);
+const bin = join(root, pkg.bin['skill-installer']);
 
 test('only unsynced writes end with a compile hint', (t) => {
   const { dir, run } = fixture(t);

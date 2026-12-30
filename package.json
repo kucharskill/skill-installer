@@ -1,7 +1,6 @@
 {
-  "name": "skill-installer",
+  "name": "@lkucharski/skill-installer",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Build and install local skill libraries for coding agents.",
   "engines": {
@@ -14,7 +13,9 @@
     "src"
   ],
   "scripts": {
-    "test": "node --test \"tests/*.test.js\""
+    "test": "node --test \"tests/*.test.js\"",
+    "check": "npm test",
+    "check:package": "node scripts/check-package.mjs"
   },
   "dependencies": {
     "commander": "^15.1.0",
@@ -35,5 +36,17 @@
   "devDependencies": {
     "prettier": "^3.10.3",
     "yazl": "^3.3.1"
+  },
+  "license": "MIT",
+  "repository": {
+    "url": "git+https://github.com/kucharskill/skill-installer.git",
+    "type": "git"
+  },
+  "homepage": "https://github.com/kucharskill/skill-installer#readme",
+  "bugs": {
+    "url": "https://github.com/kucharskill/skill-installer/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

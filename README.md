@@ -4,25 +4,25 @@ Build a local collection of agent skills from local folders, repositories and pa
 
 ## Try a local build
 
-This is a private preview. Use Node.js 22.12 or later and the project's existing dependencies. Run these commands from the project directory with a fresh `.tmp/demo` folder.
+Use Node.js 22.12 or later with npm, or run `bunx --bun @lkucharski/skill-installer@latest --help` with Bun. Start with a fresh `.tmp/demo` directory.
 
 ```sh
-node src/cli.js --home .tmp/demo create guide --description "Review a web application."
-node src/cli.js --home .tmp/demo validate
-node src/cli.js --home .tmp/demo compile
+npx -y --prefer-online @lkucharski/skill-installer@latest --home .tmp/demo create guide --description "Review a web application."
+npx -y --prefer-online @lkucharski/skill-installer@latest --home .tmp/demo validate
+npx -y --prefer-online @lkucharski/skill-installer@latest --home .tmp/demo compile
 ```
 
 Open `skills/guide/SKILL.md` under the temporary directory printed by `compile`. The generated `AGENTS.md` lists the guide as a standalone skill. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
 
 ## Inspect visibility before making changes
 
-Run `node src/cli.js --installed-skills` for the default library or `node src/cli.js --home .tmp/demo --installed-skills` for the example. The tree shows how the library would compile. It does not write files, fetch sources or check whether a target is up to date.
+Run `npx -y --prefer-online @lkucharski/skill-installer@latest --installed-skills` for the default library or `npx -y --prefer-online @lkucharski/skill-installer@latest --home .tmp/demo --installed-skills` for the example. The tree shows how the library would compile. It does not write files, fetch sources or check whether a target is up to date.
 
-- **as skill** means a native `SKILL.md`. **hidden: _assets** means a document accessible by links.
-- **section** identifies a direct entry in the agent file. **Includes** names a skill in another entry. **description of** means its name appears in a native skill description. A hidden skill can still appear in these places.
-- **updated** shows the last creation, import or successful source replacement in UTC. For older entries without `skillhub-updated-at`, the tree uses the library `SKILL.md` modification time as an estimate. The next successful `update` records it if the skill needs no replacement. Subsequent checks and builds preserve the recorded date.
+- **native** means a native `SKILL.md`. **hidden** means a document accessible by links.
+- **AGENTS** identifies a direct entry in the agent file. **listed** names a skill in another entry. **described** means its name appears in a native skill description. A hidden skill can still appear in these places.
+- The date shows the last creation, import or successful source replacement in UTC. Add `--verbose` to `--installed-skills` for full timestamps and placement details. For older entries without `skillhub-updated-at`, the tree uses the library `SKILL.md` modification time as an estimate. The next successful `update` records it if the skill needs no replacement. Subsequent checks and builds preserve the recorded date.
 
-Run `node src/cli.js --help` for all metadata tags and `node src/cli.js <command> --help` for command options. Before making changes, agents should discuss the effects on visibility with the user.
+Run `npx -y --prefer-online @lkucharski/skill-installer@latest --help` for all metadata tags and `npx -y --prefer-online @lkucharski/skill-installer@latest <command> --help` for command options. Before making changes, agents should discuss the effects on visibility with the user.
 
 ## Choose the home directory
 
@@ -48,9 +48,9 @@ Run `compile` to rebuild configured targets or `compile --dry-run` to preview th
 The library uses `--name` when supplied and the skill's YAML `name` otherwise. This name identifies the skill in commands, links, output folders and agent files. Names must be unique, including disabled skills. Use `add <source> --name <new-name>` to resolve a name conflict. A source and its `--main` file can be imported only once, regardless of the name. Use `update <name>` for an existing import. Edit the source library and treat compiled files as generated output.
 
 ```sh
-node src/cli.js --home .tmp/demo add https://github.com/statelyai/skills/tree/main/skills/xstate-v5
-node src/cli.js --home .tmp/demo list
-node src/cli.js --home .tmp/demo update xstate-v5
+npx -y --prefer-online @lkucharski/skill-installer@latest --home .tmp/demo add https://github.com/statelyai/skills/tree/main/skills/xstate-v5
+npx -y --prefer-online @lkucharski/skill-installer@latest --home .tmp/demo list
+npx -y --prefer-online @lkucharski/skill-installer@latest --home .tmp/demo update xstate-v5
 ```
 
 Git imports require Git on PATH. The example downloads the repository and copies the selected folder with its resources. Use a public repository URL with `--ref feature/example --main skills/demo/SKILL.md` for a branch containing a slash. A direct HTTP link to a raw `SKILL.md` downloads only that file.
@@ -107,7 +107,7 @@ Set `skillhub-visible: "false"` on XState if you want to reach it through the gu
 ## Preview an agent directory
 
 ```sh
-node src/cli.js --home .tmp/demo install .tmp/demo/preview --dry-run
+npx -y --prefer-online @lkucharski/skill-installer@latest --home .tmp/demo install .tmp/demo/preview --dry-run
 ```
 
 The preview shows the folder plan and the proposed agent section. Add `--agent path/to/AGENTS.md` to check an existing Markdown file outside the library and target. Agent builds use absolute links. Review any imported instructions and scripts before enabling them.
