@@ -8,12 +8,23 @@ export function section(all, base) {
   const categories = visible.filter((x) => x.members);
   const listed = new Set(categories.flatMap((x) => included(x, all)));
   const individual = visible.filter((x) => x.members || !listed.has(x.id));
-  const rows = [
-    start,
-    '## Skill Installer',
+  const rows = [start, '## Skill Installer'];
+  for (const item of all.values()) {
+    if (!item.globalRules) continue;
+    const rule = ['### ' + item.id, item.description, item.meta.instructions]
+      .filter(Boolean)
+      .map((text) => text.trim().replaceAll('\r\n', '\n'))
+      .join('\n\n');
+    check(
+      !rule.includes(start) && !rule.includes(end),
+      'Reserved agent marker in global rules for ' + item.id,
+    );
+    rows.push('', rule);
+  }
+  rows.push(
     '',
     'Read a local skill before acting when its description matches your task. Choose between alternatives by comparing their descriptions.',
-  ];
+  );
   function group(title, items) {
     if (!items.length) return;
     rows.push('', '### ' + title, '');

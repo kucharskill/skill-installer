@@ -35,7 +35,7 @@ export function frontmatter(text) {
 }
 
 const managedTag =
-  /^skillhub-(source|main|hash|name|description|instructions|category|type|priority|children|related|visible|enabled)$/;
+  /^skillhub-(source|main|hash|name|description|instructions|global-rules|category|type|priority|children|related|visible|enabled)$/;
 export function parse(text, overrides = {}) {
   const { doc, body } = frontmatter(text);
   if (overrides.hash && doc.has('metadata'))
@@ -45,6 +45,7 @@ export function parse(text, overrides = {}) {
         key.startsWith('skillhub-') &&
         (!managedTag.test(key) ||
           key === 'skillhub-instructions' ||
+          key === 'skillhub-global-rules' ||
           key === 'skillhub-name')
       )
         doc.deleteIn(['metadata', key]);
@@ -74,8 +75,8 @@ export function parse(text, overrides = {}) {
         .map(slug),
     ),
   ];
-  const flag = (key) => {
-    const value = String(meta[key] ?? true);
+  const flag = (key, fallback = true) => {
+    const value = String(meta[key] ?? fallback);
     check(['true', 'false'].includes(value), 'Invalid ' + key + ' for ' + name);
     return value === 'true';
   };
@@ -112,6 +113,7 @@ export function parse(text, overrides = {}) {
     doc,
     body,
     enabled: flag('enabled'),
+    globalRules: flag('global-rules', false),
     visible: flag('visible'),
     categories: list('category'),
     children: list('children'),

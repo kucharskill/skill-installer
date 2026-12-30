@@ -11,8 +11,88 @@ import {
   mkdirSync,
 } from 'node:fs';
 import { fixture } from './fixture.js';
+import { frontmatter, render } from '../src/metadata.js';
 import { merge } from '../src/installer/agents.js';
 import { rewrite } from '../src/compiler/markdown.js';
+
+test('global rules supplement visible and hidden skills independently of the catalog', (t) => {
+  const { dir, root, run } = fixture(t);
+  const source = join(dir, 'source');
+  mkdirSync(source);
+  const path = join(source, 'SKILL.md');
+  const upstream =
+    '---\nname: original\ndescription: Original\nmetadata:\n  skillhub-global-rules: true\n---\nLong procedure';
+  writeFileSync(path, upstream);
+  run(
+    'add',
+    source,
+    '--name',
+    'child',
+    '--description',
+    'Short guide',
+    '--visible',
+    'false',
+  );
+  run('create', 'parent', '--children', 'child', '--priority', 'high');
+  const base = run('compile').match(/Temporary output: (.+)/)[1];
+  const agent = join(base, 'AGENTS.md');
+  const read = () => readFileSync(agent, 'utf8');
+  const initial = read();
+  assert.doesNotMatch(initial, /### child/);
+  const child = join(root, 'child/SKILL.md');
+  const parent = join(root, 'parent/SKILL.md');
+  const tag = '  skillhub-global-rules: true';
+  for (const f of [child, parent]) {
+    const text = readFileSync(f, 'utf8');
+    writeFileSync(f, text.replace('metadata:', 'metadata:\n' + tag));
+  }
+  const local = readFileSync(child, 'utf8').replace(
+    tag,
+    tag + '\n  skillhub-instructions: |\n    First\n    Second',
+  );
+  writeFileSync(child, local);
+  writeFileSync(path, upstream + ' updated');
+  run('update', 'child');
+  assert.match(
+    read(),
+    /### parent\n[\s\S]*### child\n\nShort guide\n\nFirst\nSecond\n\nRead a local skill/,
+  );
+  assert.doesNotMatch(read(), /Long procedure|Original|skillhub-/);
+  assert.equal(
+    read().split('Read a local skill')[1],
+    initial.split('Read a local skill')[1],
+  );
+  assert.match(
+    readFileSync(join(base, 'skills/_assets/child/index.md'), 'utf8'),
+    /Long procedure updated/,
+  );
+  assert.match(
+    readFileSync(join(base, 'skills/parent/SKILL.md'), 'utf8'),
+    /Included skills[\s\S]*child/,
+  );
+  assert.match(run('compile'), /0 changes/);
+  const updated = readFileSync(child, 'utf8');
+  writeFileSync(
+    child,
+    updated.replace('First', '<!-- SKILL_INSTALLER_END -->'),
+  );
+  assert.throws(() => run('compile'), /Reserved agent marker/);
+  const skill = frontmatter(updated);
+  skill.doc.setIn(['metadata', 'skillhub-global-rules'], false);
+  writeFileSync(child, render(skill));
+  run('compile');
+  assert.doesNotMatch(read(), /### child|First/);
+  assert.match(read(), /Includes child/);
+  writeFileSync(
+    parent,
+    readFileSync(parent, 'utf8').replace(
+      tag,
+      tag + '\n  skillhub-enabled: false',
+    ),
+  );
+  run('compile');
+  assert.doesNotMatch(read(), /### parent/);
+});
 
 test('preview respects absolute paths and leaves target and agent untouched', (t) => {
   const { dir, root, run } = fixture(t);

@@ -77,6 +77,10 @@ To change an existing skill, edit its library copy of `SKILL.md`. For example, a
 
 Add `skillhub-instructions` to the library copy to put Markdown under **Local instructions** immediately after the compiled YAML. Updates preserve your instructions and ignore this field in upstream files.
 
+Set `skillhub-global-rules: true` in the same `metadata` block to also print the skill name, description and optional local instructions before the catalog in each managed agent file. The full body stays in the compiled skill. Rules follow priority and then name. Hidden skills can contribute rules. Visibility, categories and relationships still work as usual.
+
+Set the flag to `false` or remove it to stop printing the rule. Disabling the skill also removes its rule. Only the local library can opt in. Updates preserve the flag and ignore upstream values.
+
 Set `skillhub-visible: "false"` on XState if you want to reach it through the guide or category. Rebuild with `compile` or preview registered targets with `compile --dry-run`.
 
 - Pass comma-separated category names to `--category` and skill names to `--children` or `--related`. Use `--priority mandatory`, `high`, `medium` or `low`.
