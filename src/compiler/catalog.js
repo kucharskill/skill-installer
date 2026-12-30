@@ -68,7 +68,7 @@ export function included(item, all) {
   ].filter((id) => all.has(id) && id !== item.id);
 }
 
-export function nativeDescription(item, all) {
+export function nativeDescription(item, all, onInclude) {
   let text = item.description;
   if (!item.members && item.categories.length) return text;
   for (const [i, id] of included(item, all).entries()) {
@@ -78,6 +78,7 @@ export function nativeDescription(item, all) {
         ? text + ' Also includes: ' + id
         : text.slice(0, -1) + ': ' + id;
     if (next.length + 1 > 1024) break;
+    onInclude?.(id);
     text = next;
   }
   return text === item.description ? text : text + '.';
@@ -89,7 +90,7 @@ function priorityLabel({ priority }) {
     : '';
 }
 
-export function catalogEntry(item, all, base, { currentId, mentioned } = {}) {
+export function catalogSummary(item, all, { currentId, mentioned } = {}) {
   const ids = included(item, all).filter((id) => id !== currentId);
   const remaining = ids.filter((id) => !item.members || !mentioned?.has(id));
   const summary = remaining.length === 0;
@@ -118,6 +119,14 @@ export function catalogEntry(item, all, base, { currentId, mentioned } = {}) {
       ? name(id) + ' [' + children.map(name).join(', ') + ']'
       : name(id);
   });
+  let list = names.join(', ');
+  if (listed.size < ids.length)
+    list += (list ? ' and ' : '') + 'skills listed above';
+  return { list, names: summary ? roots : listed };
+}
+
+export function catalogEntry(item, all, base, { currentId, summary } = {}) {
+  const { list } = summary ?? catalogSummary(item, all, { currentId });
   const row =
     '- [' +
     item.id +
@@ -125,9 +134,6 @@ export function catalogEntry(item, all, base, { currentId, mentioned } = {}) {
     href(item.output, base) +
     ')' +
     (currentId && !item.dir ? '' : ' ' + label(item.description));
-  let list = names.join(', ');
-  if (listed.size < ids.length)
-    list += (list ? ' and ' : '') + 'skills listed above';
   return list ? row + '\n  Includes ' + list + '.' : row;
 }
 

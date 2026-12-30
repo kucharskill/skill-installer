@@ -116,8 +116,11 @@ export function apply(plan, { readCurrent = read, write = save } = {}) {
     throw error;
   }
 }
+export function configuredTargets(root) {
+  return readConfig(root, read).targets;
+}
 export function refresh(root, { dryRun = false } = {}) {
-  const { targets } = readConfig(root, read);
+  const targets = configuredTargets(root);
   if (!targets.length) {
     const target = temporaryOutput(root, dryRun);
     return [publish(root, target, { temporary: true, dryRun })];

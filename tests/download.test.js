@@ -123,7 +123,10 @@ test('Git import and npm/Composer registry archives without package execution', 
   const saved = readFileSync(copy, 'utf8');
   writeFileSync(copy, saved + 'Manual edit');
   assert.doesNotMatch(run('update', 'demo', '--force'), /unchanged/);
-  assert.equal(readFileSync(copy, 'utf8'), saved);
+  const restored = readFileSync(copy, 'utf8');
+  const timestamp = /^  skillhub-updated-at: (.+)$/m;
+  assert.ok(restored.match(timestamp)[1] > saved.match(timestamp)[1]);
+  assert.equal(restored.replace(timestamp, ''), saved.replace(timestamp, ''));
   git(
     '-c',
     'user.name=Test',

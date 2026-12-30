@@ -1,4 +1,4 @@
-import { catalogEntry, included } from '../compiler/catalog.js';
+import { catalogEntry, catalogSummary, included } from '../compiler/catalog.js';
 import { check } from '../metadata.js';
 
 const start = '<!-- SKILL_INSTALLER_START -->',
@@ -7,7 +7,7 @@ function agentEntry(item) {
   return item.showChildren === false ? { ...item, children: [] } : item;
 }
 
-export function section(all, base) {
+export function agentGroups(all) {
   const visible = [...all.values()]
     .filter((x) => x.visible)
     .map((item) => {
@@ -19,6 +19,37 @@ export function section(all, base) {
   const categories = visible.filter((x) => x.members);
   const listed = new Set(categories.flatMap((x) => included(x, all)));
   const mentioned = new Set();
+  const groups = [];
+  function group(title, items, instruction) {
+    if (!items.length) return;
+    const entries = items.map((item) => {
+      const summary = catalogSummary(item, all, { mentioned });
+      mentioned.add(item.id);
+      for (const parent of [item, ...(item.members ?? [])])
+        for (const id of parent.children) mentioned.add(id);
+      return { item, summary };
+    });
+    groups.push({ title, instruction, entries });
+  }
+  group(
+    'Mandatory skills',
+    visible.filter((x) => x.priority === 'mandatory'),
+    'For matching tasks, you MUST read and follow the mandatory skills before acting.',
+  );
+  group(
+    'Categories',
+    categories.filter((x) => x.priority !== 'mandatory'),
+  );
+  group(
+    'Standalone skills',
+    visible.filter(
+      (x) => !x.members && x.priority !== 'mandatory' && !listed.has(x.id),
+    ),
+  );
+  return groups;
+}
+
+export function section(all, base) {
   const rows = [start, '## Skill Installer'];
   for (const item of all.values()) {
     if (!item.globalRules) continue;
@@ -36,32 +67,12 @@ export function section(all, base) {
     '',
     'Read a local skill before acting when its description matches your task. Choose between alternatives by comparing their descriptions.',
   );
-  function group(title, items, instruction) {
-    if (!items.length) return;
+  for (const { title, entries, instruction } of agentGroups(all)) {
     rows.push('', '### ' + title, '');
     if (instruction) rows.push(instruction, '');
-    for (const item of items) {
-      rows.push(catalogEntry(item, all, base, { mentioned }));
-      mentioned.add(item.id);
-      for (const parent of [item, ...(item.members ?? [])])
-        for (const id of parent.children) mentioned.add(id);
-    }
+    for (const { item, summary } of entries)
+      rows.push(catalogEntry(item, all, base, { summary }));
   }
-  group(
-    'Mandatory skills',
-    visible.filter((x) => x.priority === 'mandatory'),
-    'For matching tasks, you MUST read and follow the mandatory skills before acting.',
-  );
-  group(
-    'Categories',
-    categories.filter((x) => x.priority !== 'mandatory'),
-  );
-  group(
-    'Standalone skills',
-    visible.filter(
-      (x) => !x.members && x.priority !== 'mandatory' && !listed.has(x.id),
-    ),
-  );
   return [...rows, end].join('\n');
 }
 

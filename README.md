@@ -14,6 +14,16 @@ node src/cli.js --home .tmp/demo compile
 
 Open `skills/guide/SKILL.md` under the temporary directory printed by `compile`. The generated `AGENTS.md` lists the guide as a standalone skill. Run the same compile command again to see `0 changes`. These commands leave agent profiles untouched.
 
+## Inspect visibility before making changes
+
+Run `node src/cli.js --installed-skills` for the default library or `node src/cli.js --home .tmp/demo --installed-skills` for the example. The tree shows how the library would compile. It does not write files, fetch sources or check whether a target is up to date.
+
+- **as skill** means a native `SKILL.md`. **hidden: _assets** means a document accessible by links.
+- **section** identifies a direct entry in the agent file. **Includes** names a skill in another entry. **description of** means its name appears in a native skill description. A hidden skill can still appear in these places.
+- **updated** shows the last creation, import or successful source replacement in UTC. For older entries without `skillhub-updated-at`, the tree uses the library `SKILL.md` modification time as an estimate. The next successful `update` records it if the skill needs no replacement. Subsequent checks and builds preserve the recorded date.
+
+Run `node src/cli.js --help` for all metadata tags and `node src/cli.js <command> --help` for command options. Before making changes, agents should discuss the effects on visibility with the user.
+
 ## Choose the home directory
 
 Skill Installer uses one home directory for the library and agent paths. The first available setting wins.
@@ -65,7 +75,9 @@ Downloads and builds use a temporary `work/` folder for the selected home. Each 
 
 ## Organize and compile
 
-To change an existing skill, edit its library copy of `SKILL.md`. For example, after importing XState, add these fields under the existing `metadata` key in the guide. Keep the other fields intact.
+**Do not manually edit imported content.** For skills with `skillhub-source`, edit only local Skill Installer settings in the library copy of `SKILL.md`. Leave source, main, hash and updated-at to the CLI. Change the author's content, scripts and supporting files upstream. For an independent skill made with `create`, edit the library files directly. Never edit generated copies.
+
+After importing XState, add these fields under `metadata` in the independent `guide` skill. Keep its other fields intact. Run `validate`, then `compile --dry-run` and `compile`.
 
 ```yaml
   skillhub-category: "web, 3d"

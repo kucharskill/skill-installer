@@ -1,0 +1,120 @@
+import { tags } from './tags.js';
+
+const consent = `For agents
+  Before creating, adding, editing, removing, updating or installing a skill,
+  discuss the visibility impact with the user. Cover native skills, agent
+  sections, category and parent listings, hidden files and global rules.
+  Compare --installed-skills with the proposed changes and wait for approval.`;
+
+const imports = `Imported skills (skillhub-source)
+  Do not manually edit imported content, author YAML, scripts or other files
+  in the library. Only edit local skillhub-* settings under metadata.
+  Leave source, main, hash and updated-at to the CLI. Make content changes
+  upstream, or use create for an independent skill you can edit freely.
+  A changed source or update --force replaces the entire imported folder.
+  Local settings survive. Any manual content edits are lost on replacement.
+  An unchanged hash only skips replacement until the next change or --force.`;
+
+const editing = `Editing and rebuilding
+  HOME below is the Skill Installer directory selected by --home, then
+  SKILL_INSTALLER_HOME (absolute), then ~/.skill-installer.
+  Edit HOME/skills/<folder>/SKILL.md, never a generated copy. Use list for
+  actual folders. Keep YAML name and description. Put skillhub-* keys under
+  metadata. Use lowercase letters, digits and single internal hyphens for names
+  (1-64 characters, no reserved device names). Use comma-separated names for lists.
+  Example for a parent with two children:
+    metadata:
+      skillhub-category: webdev
+      skillhub-children: "tailwindcss-3, tailwindcss-4"
+      skillhub-instructions: |
+        Check the project's Tailwind version.
+  Set skillhub-visible: false on each child to hide its native entry.
+
+  Use add, update and remove to manage sources. Use skillhub-instructions
+  for local additions and skillhub-description for a custom description.
+  If renaming a skill, fix references too. The library folder keeps its name.
+  After manual edits run validate, compile --dry-run, then compile.
+
+Where output goes
+  add, remove and update compile automatically unless --no-publish is set.
+  create only writes the library. update compiles once even with no changes
+  or individual download failures. A failed import keeps its previous copy,
+  later imports continue and the command exits nonzero.
+  compile uses HOME/config.json targets. Without targets it generates skills/
+  and AGENTS.md in system TEMP. Configured targets only update the marked
+  section of an existing agent file when specified. Other text is preserved.
+  Output uses absolute paths. Changed or obsolete managed folders are replaced
+  or removed. A conflicting unmanaged folder blocks that target.
+  install publishes the current library to a skills folder. Use add to import.
+
+How visibility works
+  Only enabled skills compile. Visibility controls native discovery separately
+  from links and global rules. Hidden skills can be read through links.
+  The agent section lists visible Mandatory skills first, then Categories,
+  then Standalone skills. Includes lists names only, nesting children in [].
+  Repeated names may be summarized. A category without a definition is
+  generated while members exist. Removing its definition keeps memberships.
+  Native parent and category descriptions append included names if they fit
+  in 1024 characters. Ordinary category members retain their own description.
+  Documents link back to categories and parents. Duplicate links appear once.
+
+Reading --installed-skills
+  as skill           Native entry, even without a separate agent listing
+  hidden: _assets    Linked document, no native entry
+  section: ...       Direct listing or global rules in the agent file
+  Includes: webdev   Name in the webdev listing, without its own link there
+  description of X   Name appended to the native description of X
+  related: X         Optional link in the document, no parent relationship
+  Example: a hidden tailwindcss-3 under tailwindcss in webdev can appear
+  in the webdev listing and description, with a link in tailwindcss.`;
+
+function reference(helper) {
+  const lines = ['Library tags under metadata (YAML)'];
+  for (const [key, { arg, addOnly, text }] of Object.entries(tags)) {
+    const source = arg
+      ? '--' + key + ' on ' + (addOnly ? 'add' : 'create/add')
+      : ['source', 'hash', 'updated-at'].includes(key)
+        ? 'automatic'
+        : 'edit YAML';
+    lines.push(
+      '  skillhub-' + key + ' (' + source + ')',
+      '    ' + helper.boxWrap(text, 72).replaceAll('\n', '\n    '),
+    );
+  }
+  lines.push(
+    '  skillhub-origin (output only)',
+    '    skill-installer marks managed folders. Other skillhub-* tags stay in the library.',
+  );
+  return lines.join('\n');
+}
+
+export function commandHelp(cli) {
+  cli.addHelpText(
+    'after',
+    () =>
+      '\n' +
+      [
+        consent,
+        imports,
+        editing,
+        reference(cli.createHelp()),
+        'Run ' +
+          cli.name() +
+          ' <command> --help for its arguments and options.',
+      ].join('\n\n'),
+  );
+  for (const command of cli.commands) {
+    if (
+      ['create', 'add', 'update', 'remove', 'install'].includes(command.name())
+    )
+      command.addHelpText('after', '\n' + consent);
+    if (['add', 'update'].includes(command.name()))
+      command.addHelpText('after', '\n' + imports);
+    command.addHelpText(
+      'after',
+      '\nSee ' +
+        cli.name() +
+        ' --help for tag effects, visibility and manual edits.',
+    );
+  }
+}

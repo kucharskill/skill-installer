@@ -1,4 +1,5 @@
 import { location } from './download/location.js';
+import { tags } from './tags.js';
 import { parseDocument, isMap } from 'yaml';
 
 export function check(value, message) {
@@ -34,8 +35,8 @@ export function frontmatter(text) {
   return { doc, body };
 }
 
-const managedTag =
-  /^skillhub-(source|main|hash|name|description|instructions|global-rules|category|type|priority|children|show-children|related|visible|enabled)$/;
+const managedTag = (key) =>
+  key.startsWith('skillhub-') && Object.hasOwn(tags, key.slice(9));
 export function parse(text, overrides = {}) {
   const { doc, body } = frontmatter(text);
   if (overrides.hash && doc.has('metadata'))
@@ -43,7 +44,7 @@ export function parse(text, overrides = {}) {
       if (
         typeof key === 'string' &&
         key.startsWith('skillhub-') &&
-        (!managedTag.test(key) ||
+        (!managedTag(key) ||
           key === 'skillhub-instructions' ||
           key === 'skillhub-global-rules' ||
           key === 'skillhub-name')
@@ -61,7 +62,7 @@ export function parse(text, overrides = {}) {
   );
   const meta = Object.fromEntries(
     Object.entries(metadata)
-      .filter(([k]) => managedTag.test(k))
+      .filter(([k]) => managedTag(k))
       .map(([k, v]) => [k.slice(9), v]),
   );
   if (meta.source)
@@ -89,16 +90,22 @@ export function parse(text, overrides = {}) {
     'Invalid type for ' + id,
   );
   const priority = meta.priority ?? 'medium';
+  if (meta['updated-at'] != null && meta['updated-at'] !== '') {
+    const stamp = meta['updated-at'];
+    check(
+      typeof stamp === 'string' &&
+        Number.isFinite(Date.parse(stamp)) &&
+        new Date(stamp).toISOString() === stamp,
+      'Invalid skillhub-updated-at for ' + id + ' (expected UTC ISO timestamp)',
+    );
+  } else delete meta['updated-at'];
   check(
     ['mandatory', 'high', 'medium', 'low'].includes(priority),
     'Invalid priority for ' + id,
   );
   for (const key of ['description', 'instructions']) {
     if (!(key in meta)) continue;
-    check(
-      typeof meta[key] === 'string' && meta[key].trim(),
-      'Invalid ' + key,
-    );
+    check(typeof meta[key] === 'string' && meta[key].trim(), 'Invalid ' + key);
   }
   return {
     id,

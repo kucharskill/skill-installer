@@ -4,6 +4,7 @@ import {
   readFileSync,
   writeFileSync,
   readdirSync,
+  statSync,
   copyFileSync,
   mkdirSync,
 } from 'node:fs';
@@ -115,6 +116,26 @@ export function validate(items, strict = true, errors = []) {
   return warnings;
 }
 
+function libraryEntry(text, options) {
+  return parse(text, { ...options, 'updated-at': new Date().toISOString() });
+}
+
+export function lastUpdate(item) {
+  return (
+    item.meta['updated-at'] ??
+    statSync(join(item.dir, 'SKILL.md')).mtime.toISOString()
+  );
+}
+
+export function backfillDate(item) {
+  if (item.meta['updated-at']) return false;
+  const date = lastUpdate(item);
+  item.doc.setIn(['metadata', 'skillhub-updated-at'], date);
+  atomic.sync(join(item.dir, 'SKILL.md'), render(item));
+  item.meta['updated-at'] = date;
+  return true;
+}
+
 export function create(root, name, options) {
   slug(name);
   const text =
@@ -126,7 +147,7 @@ export function create(root, name, options) {
     '---\n\n# ' +
     name +
     '\n';
-  const skill = parse(text, options);
+  const skill = libraryEntry(text, options);
   const warnings = validate([...scan(root, { optional: true }), skill], false);
   replaceDir(join(root, name), (stage) =>
     writeFileSync(join(stage, 'SKILL.md'), render(skill)),
@@ -149,7 +170,7 @@ export function add(
     'Source and library must be separate',
   );
   const text = readFileSync(path, 'utf8');
-  const item = parse(text, { source: dir, ...options });
+  const item = libraryEntry(text, { source: dir, ...options });
   const items = current.filter((x) => x.dir !== previous?.dir);
   const warnings = validate([...items, item], false);
   if (item.doc.getIn(['metadata', 'source']) === 'skillhub')
