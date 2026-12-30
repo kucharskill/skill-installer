@@ -87,9 +87,10 @@ export async function withSources(root, fn) {
       if (d.fetch) {
         work ??= startWork(root, 'download');
         d.result ??= Promise.resolve().then(() =>
-          d.fetch(mkdtempSync(join(work, 'item-'))),
+          d.fetch(mkdtempSync(join(work, 'item-')), main),
         );
         Object.assign(d, await d.result);
+        d.select?.(main);
       }
       const file = safePath(d.path, main);
       check(

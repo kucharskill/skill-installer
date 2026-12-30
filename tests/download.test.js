@@ -36,6 +36,88 @@ import { hash } from '../src/files.js';
 import { add } from '../src/library.js';
 
 const sample = '---\nname: demo\ndescription: Hello\n---\nBody\n';
+test('GitHub and GitLab expand a shared partial clone by literal skill directory', async (t) => {
+  const { root, dir } = fixture(t);
+  const repo = join(dir, 'upstream');
+  mkdirSync(repo);
+  const git = (...args) =>
+    execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('config', 'uploadpack.allowFilter', 'true');
+  for (const name of ['one [test]', 'one t', 'two']) {
+    const sub = join(repo, 'skills', name);
+    mkdirSync(join(sub, 'assets'), { recursive: true });
+    writeFileSync(join(sub, 'SKILL.md'), sample);
+    writeFileSync(join(sub, 'assets', 'data.txt'), name);
+  }
+  writeFileSync(join(repo, 'SKILL.md'), sample);
+  git('add', '.');
+  git(
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@example.com',
+    'commit',
+    '-qm',
+    'skills',
+  );
+  const hash = 'sha1:' + git('rev-parse', 'HEAD');
+  const config = join(dir, 'gitconfig');
+  const old = process.env.GIT_CONFIG_GLOBAL;
+  t.after(() => {
+    if (old === undefined) delete process.env.GIT_CONFIG_GLOBAL;
+    else process.env.GIT_CONFIG_GLOBAL = old;
+  });
+  process.env.GIT_CONFIG_GLOBAL = config;
+  const hosts = ['github.com', 'gitlab.com', 'github.com.example.org'];
+  for (const host of hosts)
+    git(
+      'config',
+      '--file',
+      config,
+      '--add',
+      'url.' + repo.replaceAll('\\', '/') + '.insteadOf',
+      'https://' + host + '/test/demo.git',
+    );
+  for (const host of hosts) {
+    const source = 'https://' + host + '/test/demo.git';
+    await withSources(root, async (load) => {
+      const main = 'skills/one [test]/SKILL.md';
+      assert.equal((await load(source, { main, hash })).changed, false);
+      const first = await load(source, { main, hash: 'old' });
+      assert.equal(first.hash, hash);
+      const base = join(first.path, '../..');
+      const folders = () => readdirSync(join(base, 'skills')).sort();
+      assert.equal(
+        readFileSync(join(first.path, 'assets', 'data.txt'), 'utf8'),
+        'one [test]',
+      );
+      if (host.endsWith('.org')) {
+        assert.equal(folders().length, 3);
+        return;
+      }
+      assert.deepEqual(folders(), ['one [test]']);
+      assert.ok(!readdirSync(base).includes('SKILL.md'));
+      const second = await load(source, { main: 'skills/two/SKILL.md' });
+      assert.equal(second.path, join(base, 'skills', 'two'));
+      assert.deepEqual(folders(), ['one [test]', 'two']);
+      assert.equal((await load(source)).path, base);
+      assert.equal(folders().length, 3);
+    });
+  }
+  git('config', 'uploadpack.allowFilter', 'false');
+  await withSources(root, async (load) => {
+    const result = await load('github:test/demo', {
+      main: 'skills/two/SKILL.md',
+    });
+    assert.equal(result.hash, hash);
+    assert.ok(
+      readFileSync(join(result.path, 'SKILL.md'), 'utf8').includes(
+        'name: demo',
+      ),
+    );
+  });
+});
 test('changed sources replace local edits and preserve installer tags', (t) => {
   const { dir, root, run } = fixture(t);
   const file = join(dir, 'SKILL.md');

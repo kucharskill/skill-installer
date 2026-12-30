@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { check } from '../metadata.js';
 export function git(source, ref, probe) {
   const url = source.replace(/^git\+|^git:/, '');
@@ -59,20 +59,47 @@ export function git(source, ref, probe) {
   }
   return {
     hash: remote && identity(remote),
-    fetch(dir) {
+    fetch(dir, main) {
       const path = join(dir, 'repo');
+      const partial =
+        main !== 'SKILL.md' && /^https:\/\/(?:github|gitlab)\.com\//i.test(url);
       run([
         'clone',
         '--quiet',
         '--no-local',
         '--depth',
         '1',
+        ...(partial ? ['--filter=blob:none', '--no-checkout'] : []),
         ...(ref ? ['--branch', ref] : []),
         '--',
         url,
         path,
       ]);
-      return { path, hash: identity(run(['-C', path, 'rev-parse', 'HEAD'])) };
+      const repo = {
+        path,
+        hash: identity(run(['-C', path, 'rev-parse', 'HEAD'])),
+      };
+      if (partial) {
+        const selected = new Set();
+        const sparse = (...args) =>
+          run(['-C', path, 'sparse-checkout', ...args]);
+        repo.select = (file) => {
+          const folder = posix.dirname(file);
+          if (selected.has('.') || selected.has(folder)) return;
+          if (folder === '.') sparse('disable');
+          else {
+            // Non-cone mode excludes unrelated files in ancestor directories.
+            const pattern = '/' + folder.replace(/[*?\[]/g, '\\$&') + '/';
+            if (selected.size) sparse('add', '--', pattern);
+            else {
+              sparse('set', '--no-cone', '--', pattern);
+              run(['-C', path, 'checkout', '--quiet', 'HEAD']);
+            }
+          }
+          selected.add(folder);
+        };
+      }
+      return repo;
     },
   };
 }
