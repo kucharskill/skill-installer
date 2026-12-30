@@ -20,7 +20,7 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
     ]),
   );
   for (const item of all.values()) {
-    if (!item.visible && !discoverable.has(item.id))
+    if (!item.visible && !item.globalRules && !discoverable.has(item.id))
       warnings.push(
         'Hidden skill without a category, parent or related entry: ' + item.id,
       );

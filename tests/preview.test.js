@@ -13,7 +13,25 @@ import {
 import { fixture } from './fixture.js';
 import { frontmatter, render } from '../src/metadata.js';
 import { merge } from '../src/installer/agents.js';
+import { refresh } from '../src/installer/index.js';
 import { rewrite } from '../src/compiler/markdown.js';
+
+test('only active global rules exempt unlinked hidden skills from warnings', (t) => {
+  const { root, run } = fixture(t);
+  run('create', 'guide', '--visible', 'false');
+  const path = join(root, 'guide/SKILL.md');
+  const skill = frontmatter(readFileSync(path, 'utf8'));
+  const warnings = () => refresh(root, { dryRun: true })[0].warnings;
+  const expected = [
+    'Hidden skill without a category, parent or related entry: guide',
+  ];
+  assert.deepEqual(warnings(), expected);
+  for (const enabled of [true, false]) {
+    skill.doc.setIn(['metadata', 'skillhub-global-rules'], enabled);
+    writeFileSync(path, render(skill));
+    assert.deepEqual(warnings(), enabled ? [] : expected);
+  }
+});
 
 test('global rules supplement visible and hidden skills independently of the catalog', (t) => {
   const { dir, root, run } = fixture(t);
