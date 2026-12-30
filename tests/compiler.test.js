@@ -129,9 +129,9 @@ test('category presentation, deduplication and fallback when empty', (t) => {
     readFileSync(join(dest, 'skills', id, 'SKILL.md'), 'utf8');
   assert.match(
     agent(),
-    /Mandatory skills[\s\S]+\[web\][\s\S]+Includes guide, extra/,
+    /Mandatory skills[\s\S]+\[web\][\s\S]+Includes guide \[extra\]\./,
   );
-  assert.doesNotMatch(agent(), /\[guide\]|\[extra\]|exactly/);
+  assert.doesNotMatch(agent(), /\[guide\]|\[extra\]\(|exactly/);
   assert.equal(file('guide').split('[extra]').length, 2);
   assert.match(
     file('guide'),
@@ -227,4 +227,26 @@ test('only mandatory and high priorities are printed in skill lists', (t) => {
     assert.match(text, /\(mandatory\)/);
     assert.match(text, /\(high\)/);
   }
+});
+
+test('Includes groups direct and shared children once, respecting omitted names', (t) => {
+  const { run } = fixture(t);
+  run('create', 'alpha', '--category', 'web', '--visible', 'false');
+  run('create', 'first', '--category', 'web', '--children', 'alpha,hidden');
+  run('create', 'second', '--category', 'web', '--children', 'alpha');
+  run('create', 'hidden', '--visible', 'false', '--priority', 'high');
+  const dest = run('compile').match(/Temporary output: (.+)/)[1];
+  const read = (file) => readFileSync(join(dest, file), 'utf8');
+  assert.match(
+    read('AGENTS.md'),
+    /Includes first \[alpha, hidden \(high\)\], second\./,
+  );
+  assert.match(
+    read('skills/second/SKILL.md'),
+    /Includes first \[alpha, hidden \(high\)\]\./,
+  );
+  assert.match(
+    read('skills/_assets/alpha/index.md'),
+    /Includes first \[hidden \(high\)\], second\./,
+  );
 });

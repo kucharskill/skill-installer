@@ -91,9 +91,32 @@ function priorityLabel({ priority }) {
 
 export function catalogEntry(item, all, base, { currentId, individual } = {}) {
   const ids = included(item, all).filter((id) => id !== currentId);
-  const names = ids
-    .filter((id) => !item.members || !individual?.has(id))
-    .map((id) => id + priorityLabel(all.get(id)));
+  const listed = new Set(
+    ids.filter((id) => !item.members || !individual?.has(id)),
+  );
+  const name = (id) => id + priorityLabel(all.get(id));
+  const groups = new Map();
+  for (const member of item.members ?? []) {
+    if (!listed.has(member.id)) continue;
+    const children = member.children.filter(
+      (id) => listed.has(id) && id !== member.id,
+    );
+    if (children.length) groups.set(member.id, children);
+  }
+  // Keep parents at the top level and list shared children under the first parent.
+  const roots = new Set(listed);
+  for (const [id, children] of groups) {
+    groups.set(
+      id,
+      children.filter((child) => !groups.has(child) && roots.delete(child)),
+    );
+  }
+  const names = [...roots].map((id) => {
+    const children = groups.get(id);
+    return children?.length
+      ? name(id) + ' [' + children.map(name).join(', ') + ']'
+      : name(id);
+  });
   const row =
     '- [' +
     item.id +
@@ -102,7 +125,7 @@ export function catalogEntry(item, all, base, { currentId, individual } = {}) {
     ')' +
     (currentId && !item.dir ? '' : ' ' + label(item.description));
   let list = names.join(', ');
-  if (names.length < ids.length)
+  if (listed.size < ids.length)
     list += (list ? ' and ' : '') + 'skills listed individually above';
   return list ? row + '\n  Includes ' + list + '.' : row;
 }
