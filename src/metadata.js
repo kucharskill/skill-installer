@@ -35,7 +35,7 @@ export function frontmatter(text) {
 }
 
 const managedTag =
-  /^skillhub-(source|main|hash|name|description|instructions|global-rules|category|type|priority|children|related|visible|enabled)$/;
+  /^skillhub-(source|main|hash|name|description|instructions|global-rules|category|type|priority|children|show-children|related|visible|enabled)$/;
 export function parse(text, overrides = {}) {
   const { doc, body } = frontmatter(text);
   if (overrides.hash && doc.has('metadata'))
@@ -115,6 +115,7 @@ export function parse(text, overrides = {}) {
     enabled: flag('enabled'),
     globalRules: flag('global-rules', false),
     visible: flag('visible'),
+    showChildren: flag('show-children'),
     categories: list('category'),
     children: list('children'),
     related: list('related'),
