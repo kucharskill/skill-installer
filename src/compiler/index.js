@@ -102,7 +102,10 @@ export function build(root, stage, { base, items = scan(root) } = {}) {
         metadata: { ...metadata, 'skillhub-origin': 'skill-installer' },
       });
       prefix = '---\n' + stringify(header, { lineWidth: 0 }) + '---\n';
-      prefix += 'Skill folder: ' + slash(join(base, dirname(out))) + '\n\n';
+      prefix += '\n';
+      if (item.authorDescription)
+        prefix +=
+          '**Author description**\n\n' + item.authorDescription + '\n\n';
     }
     let original = main ? item.body : readFileSync(src, 'utf8');
     if (!main) {

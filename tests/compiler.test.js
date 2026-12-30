@@ -105,7 +105,7 @@ test('category presentation, deduplication and fallback when empty', (t) => {
   assert.doesNotMatch(agent(), /Includes /);
 });
 
-test('append distinct descriptions and deduplicate reverse links', (t) => {
+test('separate author descriptions and deduplicate reverse links', (t) => {
   const { root, run } = fixture(t);
   run('create', 'web', '--type', 'category', '--children', 'item');
   run('create', 'item', '--category', 'web,solo', '--description', 'Original.');
@@ -116,7 +116,7 @@ test('append distinct descriptions and deduplicate reverse links', (t) => {
   assert.equal(read().split('[web]').length, 2);
   assert.match(read(), /Describe when to use web\./);
   assert.doesNotMatch(read(), /Includes |This main skill consists/);
-  assert.doesNotMatch(read(), /Original\. Original\./);
+  assert.doesNotMatch(read(), /Author description|Skill folder:/);
   writeFileSync(
     file,
     source.replace(
@@ -125,7 +125,19 @@ test('append distinct descriptions and deduplicate reverse links', (t) => {
     ),
   );
   run('compile');
-  assert.match(read(), /description: Original\. Extra\./);
+  assert.match(read(), /description: Extra\.\n/);
+  assert.match(
+    read(),
+    /---\n\n\*\*Author description\*\*\n\nOriginal\.\n\n## Categories/,
+  );
+  const parent = readFileSync(join(out, 'skills/web/SKILL.md'), 'utf8');
+  assert.match(parent, /Extra\./);
+  assert.doesNotMatch(parent, /Original\./);
+  run('remove', 'web');
+  assert.match(readFileSync(file, 'utf8'), /skillhub-category: web,solo/);
+  const generated = readFileSync(join(out, 'skills/web/SKILL.md'), 'utf8');
+  assert.match(generated, /# web\n\nThis main skill/);
+  assert.doesNotMatch(generated, /Describe when to use web/);
 });
 
 test('reverse links list other skills with priorities and leave the agent list intact', (t) => {

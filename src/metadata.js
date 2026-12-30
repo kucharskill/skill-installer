@@ -101,10 +101,11 @@ export function parse(text, overrides = {}) {
   return {
     id,
     name,
-    description:
+    description: meta.description?.trim() || description,
+    authorDescription:
       meta.description && meta.description.trim() !== description.trim()
-        ? description.trimEnd() + ' ' + meta.description.trim()
-        : description,
+        ? description
+        : undefined,
     meta,
     priority,
     doc,

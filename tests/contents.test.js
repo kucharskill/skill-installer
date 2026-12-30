@@ -67,7 +67,7 @@ test('final ranges include prefix, TOC, nested sections and final line', () => {
     '# Document\r\n## First\r\n### Detail\r\nText\r\n## Second\r\n## Last\r\nEnd\r\n';
   const result = contents(
     input,
-    '---\r\nname: test\r\n---\r\nSkill folder: X\r\n\r\n',
+    '---\r\nname: test\r\n---\r\n**Author description**\r\n\r\nExample.\r\n\r\n',
     'notes.md',
     'C:/a b',
     1,
