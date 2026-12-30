@@ -1,6 +1,6 @@
 {
   "name": "@lkucharski/skill-installer",
-  "version": "0.1.0",
+  "version": "0.1.6",
   "type": "module",
   "description": "Build and install local skill libraries for coding agents.",
   "engines": {
