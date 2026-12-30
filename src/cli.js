@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { Command, CommanderError, Option } from 'commander';
+import { dirname } from 'node:path';
 import pkg from '../package.json' with { type: 'json' };
 
 const cli = new Command()
@@ -17,14 +18,20 @@ cli.option(
   'base directory for skills/ and config.json (default: SKILL_INSTALLER_HOME or ~/.skill-installer)',
 );
 const root = () => libraryRoot(cli.opts().home);
+let updated = false;
 cli
   .option('--no-publish', 'skip automatic publication')
   .hook('preAction', () => cleanOrphans(root()))
   .hook('postAction', (_, cmd) => {
-    if (
-      cli.opts().publish &&
-      ['add', 'remove', 'update'].includes(cmd.name())
-    ) {
+    const changed = ['create', 'add', 'remove'].includes(cmd.name()) || updated;
+    if (cmd.name() === 'create' || !cli.opts().publish) {
+      if (changed) {
+        const home = cli.opts().home ? ' --home "' + dirname(root()) + '"' : '';
+        console.log(
+          'To sync your changes, run: ' + cli.name() + home + ' compile',
+        );
+      }
+    } else if (changed || cmd.name() === 'update') {
       try {
         const results = refresh(root());
         if (cmd.name() === 'add')
@@ -97,7 +104,10 @@ cli
         try {
           const d = await load(item.meta.source, item.meta);
           if (!d.changed) console.log(item.id + ' unchanged');
-          else report(add(root(), d.path, d.options, item, items));
+          else {
+            report(add(root(), d.path, d.options, item, items));
+            updated = true;
+          }
         } catch (error) {
           console.error(item.id + ': ' + error.message);
           process.exitCode = 1;

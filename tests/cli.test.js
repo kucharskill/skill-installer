@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fixture } from './fixture.js';
-import { existsSync, mkdirSync, mkdtempSync, rmdirSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmdirSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +15,27 @@ import pkg from '../package.json' with { type: 'json' };
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const bin = join(root, pkg.bin[pkg.name]);
+
+test('only unsynced writes end with a compile hint', (t) => {
+  const { dir, run } = fixture(t);
+  const home = join(dir, 'source home');
+  const hint = 'To sync your changes, run: skill-installer compile';
+  const source = join(home, 'skills', 'guide');
+  assert.ok(
+    run('--home', home, 'create', 'guide').endsWith(
+      'skill-installer --home "' + home + '" compile',
+    ),
+  );
+  assert.ok(run('create', 'local').endsWith(hint));
+  assert.ok(run('--no-publish', 'add', source).endsWith(hint));
+  assert.doesNotMatch(run('--no-publish', 'update'), /To sync/);
+  appendFileSync(join(source, 'SKILL.md'), 'Updated');
+  assert.ok(run('--no-publish', 'update').endsWith(hint));
+  assert.doesNotMatch(run('update'), /To sync/);
+  assert.doesNotMatch(run('compile', '--dry-run'), /To sync/);
+  assert.ok(run('--no-publish', 'remove', 'guide').endsWith(hint));
+  assert.doesNotMatch(run('remove', 'local'), /To sync/);
+});
 
 function run(t, ...args) {
   const tmp = join(root, '.tmp');
