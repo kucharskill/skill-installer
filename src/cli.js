@@ -95,14 +95,21 @@ import { find } from './library.js';
 cli
   .command('update [name]')
   .description('Refresh one or all imported sources')
-  .action((id) =>
+  .option(
+    '--force',
+    'replace local edits even when the source hash is unchanged',
+  )
+  .action((id, { force }) =>
     withSources(root(), async (load) => {
       const items = scan(root());
       validate(items, false);
       for (const item of id ? [find(items, id)] : items) {
         if (!item.meta.source) continue;
         try {
-          const d = await load(item.meta.source, item.meta);
+          const d = await load(
+            item.meta.source,
+            force ? { ...item.meta, hash: undefined } : item.meta,
+          );
           if (!d.changed) console.log(item.id + ' unchanged');
           else {
             report(add(root(), d.path, d.options, item, items));

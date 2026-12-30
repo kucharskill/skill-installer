@@ -59,6 +59,8 @@ Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in 
 
 Run `update` without a name to check every import. Failures are reported per skill. Multiple skills can share one download. After processing the queue, `update` rebuilds the entire library once, even when sources are unchanged or individual downloads fail. Use `compile` to publish local edits without checking sources.
 
+Use `update guide --force` to restore one import or `update --force` to refresh every import regardless of its saved hash. Each successful refresh replaces local edits and extra files while keeping your Skill Installer tags. If a download or validation fails, the previous copy stays in place and the queue continues. Standalone skills keep their local content and participate in the final build.
+
 Downloads and builds use a temporary `work/` folder for the selected home. Each command cleans up its own files and checks for abandoned work from earlier runs. A preview uses scratch space and leaves agent files and skill targets untouched.
 
 ## Organize and compile

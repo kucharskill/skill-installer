@@ -119,6 +119,11 @@ test('Git import and npm/Composer registry archives without package execution', 
   );
   run('add', 'git:' + repo);
   assert.match(run('update'), /unchanged/);
+  const copy = join(dir, 'skills/demo/SKILL.md');
+  const saved = readFileSync(copy, 'utf8');
+  writeFileSync(copy, saved + 'Manual edit');
+  assert.doesNotMatch(run('update', 'demo', '--force'), /unchanged/);
+  assert.equal(readFileSync(copy, 'utf8'), saved);
   git(
     '-c',
     'user.name=Test',
@@ -283,4 +288,34 @@ test('update publishes local edits even after a source error', (t) => {
   writeFileSync(file, original + 'Another edit');
   assert.throws(() => run('update'), /imported/);
   assert.match(readFileSync(output, 'utf8'), /Another edit/);
+});
+
+test('forced refresh keeps failed imports, restores later imports and builds standalone edits', (t) => {
+  const { run, root, dir } = fixture(t);
+  const source = join(dir, 'source');
+  const paths = ['broken', 'valid'].map((name) => {
+    const folder = join(source, name);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'SKILL.md'), sample.replace('demo', name));
+    run('add', folder, '--priority', 'high');
+    const file = join(root, name, 'SKILL.md');
+    writeFileSync(file, readFileSync(file, 'utf8') + 'Manual edit');
+    return file;
+  });
+  const previous = readFileSync(paths[0], 'utf8');
+  writeFileSync(join(source, 'broken/SKILL.md'), 'invalid');
+  run('create', 'local');
+  const local = join(root, 'local/SKILL.md');
+  const edited = readFileSync(local, 'utf8') + 'Standalone edit';
+  writeFileSync(local, edited);
+  assert.throws(() => run('update', '--force'), /broken/);
+  assert.equal(readFileSync(paths[0], 'utf8'), previous);
+  assert.match(
+    readFileSync(paths[1], 'utf8'),
+    /skillhub-priority: high[\s\S]*Body\s*$/,
+  );
+  assert.equal(readFileSync(local, 'utf8'), edited);
+  const output = join(temporaryOutput(root, true), 'skills/local/SKILL.md');
+  assert.match(readFileSync(output, 'utf8'), /Standalone edit/);
+  assert.match(run('compile'), /0 changes/);
 });
