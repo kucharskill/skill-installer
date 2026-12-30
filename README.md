@@ -26,7 +26,7 @@ For example, `--home E:/SkillData` selects `E:/SkillData/skills/` and `E:/SkillD
 
 ## Choose the output
 
-Run `compile` to rebuild configured targets or `compile --dry-run` to preview the plan. The same destination rules apply after `add`, `remove` and an `update` that changes the library unless you pass `--no-publish`.
+Run `compile` to rebuild configured targets or `compile --dry-run` to preview the plan. The same destination rules apply after `add`, `remove` and `update` unless you pass `--no-publish`.
 
 - With no configured targets, the CLI prints a stable directory under the system temporary folder. It contains `skills/` and an `AGENTS.md` initialized with the generated section. Subsequent builds preserve text outside that section. On Windows the default home uses `%TEMP%/skill-installer/default/` under the temporary directory seen by Node. Launchers can override `TEMP`, so use the printed path. Other homes use a short hash of the home path. On Unix the parent directory includes the user ID. Temporary output can be cleared by the operating system.
 - With targets, the CLI uses only the configured paths. An optional agent file must already exist. The CLI inserts or replaces its own section and preserves surrounding text. A missing file never redirects output to the temporary directory.
@@ -55,7 +55,7 @@ Git imports require Git on PATH. The example downloads the repository and copies
 
 Paths in ordinary archives include any top-level folder. For GitHub source archives and registry packages the installer strips a single enclosing folder. Use lowercase letters, digits and hyphens. Names can contain up to 64 characters.
 
-Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. The separate `skillhub-snapshot` protects local edits. Updates check the Git commit, npm integrity, Composer reference or GitHub release digest when available. For ordinary archives, the CLI compares the downloaded bytes by SHA-256 before extraction. It hashes local skill folders directly. It preserves your Skill Installer tags and refuses to replace locally edited content. Run `update` without a name to check every import. Failures are reported per skill. Multiple skills can share one download. The CLI rebuilds once if any skill changed. Run `compile` explicitly after manual edits or to recreate missing output.
+Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. The separate `skillhub-snapshot` protects local edits. Updates check the Git commit, npm integrity, Composer reference or GitHub release digest when available. For ordinary archives, the CLI compares the downloaded bytes by SHA-256 before extraction. It hashes local skill folders directly. It preserves your Skill Installer tags and refuses to replace locally edited content. Run `update` without a name to check every import. Failures are reported per skill. Multiple skills can share one download. After processing the queue, `update` rebuilds the entire library once, even when sources are unchanged or individual downloads fail. Use `compile` to publish local edits without checking sources.
 
 Downloads and builds use a temporary `work/` folder for the selected home. Each command cleans up its own files and checks for abandoned work from earlier runs. A preview uses scratch space and leaves agent files and skill targets untouched.
 

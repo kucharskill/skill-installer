@@ -179,7 +179,8 @@ test('configured paths never create missing agent files or fall back to temp', (
     JSON.stringify({ targets: [{ target, agent }] }),
   );
   assert.throws(() => run('compile'), /Missing agent file/);
-  assert.doesNotThrow(() => run('update'));
+  assert.throws(() => run('update'), /Missing agent file/);
+  assert.doesNotThrow(() => run('--no-publish', 'update'));
   assert.throws(() => run('compile', '--dry-run'), /Missing agent file/);
   assert.ok(
     !existsSync(agent) &&

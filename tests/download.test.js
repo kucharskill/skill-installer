@@ -250,7 +250,7 @@ test('a matching HTTP hash avoids extracting or compiling even for non-archive b
   );
 });
 
-test('two changed skills rebuild once, unchanged imports skip compilation', (t) => {
+test('update rebuilds once with or without upstream changes', (t) => {
   const { run, dir } = fixture(t);
   const sources = ['first', 'second'].map((name) => {
     const folder = join(dir, name);
@@ -261,10 +261,28 @@ test('two changed skills rebuild once, unchanged imports skip compilation', (t) 
     run('add', folder);
     return () => writeFileSync(file, text + 'updated');
   });
-  assert.doesNotMatch(run('update'), /Temporary output/);
+  assert.match(run('update'), /0 changes/);
   for (const change of sources) change();
   const output = run('update');
   assert.equal(output.match(/Temporary output/g).length, 1);
   assert.match(output, /2 changes/);
   assert.match(run('compile'), /0 changes/);
+});
+
+test('update publishes local edits even after a source error', (t) => {
+  const { run, root, dir } = fixture(t);
+  run('create', 'local');
+  const file = join(root, 'local', 'SKILL.md');
+  const output = join(temporaryOutput(root, true), 'skills/local/SKILL.md');
+  const original = readFileSync(file, 'utf8');
+  writeFileSync(file, original + 'Manual edit');
+  run('update', 'local');
+  assert.match(readFileSync(output, 'utf8'), /Manual edit/);
+  const source = join(dir, 'source');
+  run('--home', source, 'create', 'imported');
+  run('add', join(source, 'skills/imported'));
+  run('--home', source, 'remove', 'imported');
+  writeFileSync(file, original + 'Another edit');
+  assert.throws(() => run('update'), /imported/);
+  assert.match(readFileSync(output, 'utf8'), /Another edit/);
 });

@@ -16,7 +16,6 @@ cli.option(
   '--home <dir>',
   'base directory for skills/ and config.json (default: SKILL_INSTALLER_HOME or ~/.skill-installer)',
 );
-let updated = false;
 const root = () => libraryRoot(cli.opts().home);
 cli
   .option('--no-publish', 'skip automatic publication')
@@ -24,7 +23,7 @@ cli
   .hook('postAction', (_, cmd) => {
     if (
       cli.opts().publish &&
-      (['add', 'remove'].includes(cmd.name()) || updated)
+      ['add', 'remove', 'update'].includes(cmd.name())
     ) {
       try {
         const results = refresh(root());
@@ -98,10 +97,7 @@ cli
         try {
           const d = await load(item.meta.source, item.meta);
           if (!d.changed) console.log(item.id + ' unchanged');
-          else {
-            report(add(root(), d.path, d.options, item, items));
-            updated = true;
-          }
+          else report(add(root(), d.path, d.options, item, items));
         } catch (error) {
           console.error(item.id + ': ' + error.message);
           process.exitCode = 1;
