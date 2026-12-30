@@ -30,11 +30,15 @@ export function resolveResource(
   image = false,
 ) {
   if (!source || !path || /[\u0000-\u001f]/.test(path)) return null;
-  const part = posix.join(
-    posix.dirname(main),
-    posix.dirname(slash(document)),
-    slash(path),
-  );
+  const folder = posix.dirname(main);
+  const collection = posix.dirname(folder);
+  const link = slash(path);
+  // Some guides link siblings by their full path from the source root.
+  // Local matches take precedence. Explicit ./ and ../ stay document-relative.
+  const part =
+    collection !== '.' && link.startsWith(collection + '/')
+      ? posix.normalize(link)
+      : posix.join(folder, posix.dirname(slash(document)), link);
   if (remote.test(source) && outside(part) && !/\/SKILL\.md$/i.test(source))
     return null;
   const encoded = part.split('/').map(encodeURIComponent).join('/');

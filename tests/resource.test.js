@@ -6,6 +6,44 @@ import { resolveResource } from '../src/download/resource.js';
 import { rewrite } from '../src/compiler/markdown.js';
 import { fixture } from './fixture.js';
 
+test('uninstalled siblings retain the source collection path exactly once', () => {
+  const source = 'https://github.com/org/repo';
+  const sha = 'a'.repeat(40);
+  const meta = {
+    source,
+    main: '.github/skills/slides/SKILL.md',
+    hash: 'sha1:' + sha,
+  };
+  const sibling = '.github/skills/prompts/SKILL.md';
+  assert.equal(
+    resolveResource(meta, 'SKILL.md', sibling, '#examples'),
+    '<' + source + '/blob/' + sha + '/' + sibling + '#examples>',
+  );
+  for (const path of [
+    './' + sibling,
+    '.github/skills-extra/file.md',
+    'notes.md',
+  ])
+    assert.equal(
+      resolveResource(meta, 'refs/info.md', path),
+      '<' +
+        source +
+        '/blob/' +
+        sha +
+        '/.github/skills/slides/refs/' +
+        path.replace(/^\.\//, '') +
+        '>',
+    );
+  assert.deepEqual(
+    resolveResource(
+      { ...meta, source: 'https://example.org/a.zip' },
+      'refs/info.md',
+      sibling,
+    ),
+    { location: 'https://example.org/a.zip → ' + sibling },
+  );
+});
+
 test('derive resource addresses without checking remote files', () => {
   const sha = 'a'.repeat(40);
   const link = (source, path = '../../../src/a b.ts') =>
@@ -90,4 +128,12 @@ test('resolve repository paths and leave legacy labels without links', (t) => {
   assert.equal(text.match(/helper\/SKILL.md/g).length, 1);
   assert.ok(text.includes('[web](https://intranet/a.md)'));
   assert.doesNotMatch(text, /skill:\/\/|#toc/);
+  run('remove', 'helper');
+  const rebuilt = readFileSync(resolve(base, 'skills/one/SKILL.md'), 'utf8');
+  assert.ok(
+    rebuilt.includes(
+      resolve(repo, '.github/two/SKILL.md').replaceAll('\\', '/'),
+    ),
+  );
+  assert.doesNotMatch(rebuilt, /\.github\/one\/\.github/);
 });
