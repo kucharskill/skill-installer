@@ -68,19 +68,50 @@ export function included(item, all) {
   ].filter((id) => all.has(id) && id !== item.id);
 }
 
+function childSuffix(list) {
+  return ' (+ ' + list + ')';
+}
+
+function appendList(text, list) {
+  if (!list) return text;
+  return text.trimEnd().replace(/\.$/, '').trimEnd() + childSuffix(list);
+}
+
 export function nativeDescription(item, all, onInclude) {
-  let text = item.description;
-  for (const [i, id] of included(item, all).entries()) {
-    const next = i
-      ? text + ', ' + id
-      : item.dir
-        ? text + ' With: ' + id
-        : text.slice(0, -1) + ': ' + id;
-    if (next.length + 1 > 1024) break;
-    onInclude?.(id);
-    text = next;
+  const ids = included(item, all);
+  if (!ids.length) return item.description;
+  const limit = 1024;
+  const full = appendList(item.description, ids.join(', '));
+  if (full.length <= limit) {
+    for (const id of ids) onInclude?.(id);
+    return full;
   }
-  return text === item.description ? text : text + '.';
+
+  const count = ids.length + ' more';
+  let result = appendList(item.description, count);
+  if (result.length > limit) {
+    const suffix = '...' + childSuffix(count);
+    const prefix = item.description
+      .slice(0, limit - suffix.length)
+      .replace(/[\uD800-\uDBFF]$/, '');
+    const words = /\s/.test(item.description[prefix.length])
+      ? prefix
+      : prefix.replace(/\s+\S*$/, '');
+    return words.trimEnd().replace(/\.+$/, '') + suffix;
+  }
+  let names = '';
+  for (let i = 0; i < ids.length - 1; i++) {
+    const id = ids[i];
+    names += (i ? ', ' : '') + id;
+    const next = appendList(
+      item.description,
+      names + ' and ' + (ids.length - i - 1) + ' more',
+    );
+    if (next.length > limit) break;
+    onInclude?.(id);
+    result = next;
+  }
+  return result;
 }
 
 function priorityLabel({ priority }) {
@@ -124,16 +155,10 @@ export function catalogSummary(item, all, { currentId, mentioned } = {}) {
   return { list, names: summary ? roots : listed };
 }
 
-export function catalogEntry(item, all, base, { currentId, summary } = {}) {
-  const { list } = summary ?? catalogSummary(item, all, { currentId });
+export function catalogEntry(item, reference, { list }) {
   const row =
-    '- [' +
-    item.id +
-    '](' +
-    href(item.output, base) +
-    ')' +
-    (item.dir ? ' ' + label(item.description) : '');
-  return list ? row + '\n  With: ' + list + '.' : row;
+    '- ' + reference + (item.dir ? ' ' + label(item.description) : '');
+  return appendList(row, list);
 }
 
 export function links(item, all, base, anchors) {
@@ -155,7 +180,11 @@ export function links(item, all, base, anchors) {
               priorityLabel(target) +
               ' ' +
               label(nativeDescription(target, all))
-          : catalogEntry(target, all, base, { currentId: item.id }),
+          : catalogEntry(
+              target,
+              '[' + target.id + '](' + href(target.output, base) + ')',
+              catalogSummary(target, all, { currentId: item.id }),
+            ),
       );
     }
     if (!rows.length) return;

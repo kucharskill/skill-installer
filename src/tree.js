@@ -65,7 +65,7 @@ export function installedSkills(root, verbose = false) {
   const rows = locationRows(root);
   if (verbose)
     rows.push(
-      'Section = direct entry. With: lists names only. Both require an agent file.',
+      'Section = direct entry. Listed = name only. Both require an agent file.',
       'Description of = name in a native skill description. Hidden = linked file only.',
       '',
     );
@@ -92,7 +92,7 @@ export function installedSkills(root, verbose = false) {
         if (!section.length && !listed.length)
           info.push('not named in section');
         for (const title of section) info.push('section: ' + title);
-        for (const id of listed) info.push('With: ' + id);
+        for (const id of listed) info.push('listed in ' + id);
         if (descriptions.length)
           info.push('description of ' + descriptions.join(', '));
         if (related.length) info.push('related: ' + related.join(', '));
@@ -193,7 +193,7 @@ export function installedSkills(root, verbose = false) {
     rows.push(
       '',
       'native = native skill; hidden = _assets; disabled = library only.',
-      'AGENTS = direct entry; listed = name in the With: list; global rules = inline text.',
+      'AGENTS = direct entry; listed = name in the (+ ...) list; global rules = inline text.',
       'These placements require an agent file. Described = named in a native description.',
       'Local = independent. Folder = imported directory. Use --verbose for details.',
     );

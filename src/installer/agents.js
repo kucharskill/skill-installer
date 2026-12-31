@@ -1,5 +1,6 @@
 import { catalogEntry, catalogSummary, included } from '../compiler/catalog.js';
 import { check } from '../metadata.js';
+import { slash } from '../compiler/markdown.js';
 
 const start = '<!-- SKILL_INSTALLER_START -->',
   end = '<!-- SKILL_INSTALLER_END -->';
@@ -57,11 +58,19 @@ export function section(all, base) {
     '',
     'Read a local skill before acting when its description matches your task. Choose between alternatives by comparing their descriptions.',
   );
-  for (const { title, entries, instruction } of agentGroups(all)) {
+  const groups = agentGroups(all);
+  if (groups.length) rows.push('', '{skills} = ' + slash(base));
+  for (const { title, entries, instruction } of groups) {
     rows.push('', '### ' + title, '');
     if (instruction) rows.push(instruction, '');
     for (const { item, summary } of entries)
-      rows.push(catalogEntry(item, all, base, { summary }));
+      rows.push(
+        catalogEntry(
+          item,
+          item.id + ' (file: {skills}/' + item.output + ')',
+          summary,
+        ),
+      );
   }
   return [...rows, end].join('\n');
 }

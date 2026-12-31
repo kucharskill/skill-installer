@@ -100,7 +100,7 @@ test('global rules supplement visible and hidden skills independently of the cat
   writeFileSync(child, render(skill));
   run('compile');
   assert.doesNotMatch(read(), /### child|First/);
-  assert.match(read(), /With: child/);
+  assert.match(read(), /\(\+ child/);
   writeFileSync(
     parent,
     readFileSync(parent, 'utf8').replace(
@@ -140,18 +140,18 @@ test('categories deduplicate previous entries and children only in the agent fil
   const [mandatory, categories] = agent.split('### Categories');
   assert.match(
     mandatory,
-    /\[editor\].*Describe when to use editor\.\s+With: helper\./,
+    /- editor \(file:.*Describe when to use editor \(\+ helper\)/,
   );
-  assert.match(mandatory, /\[review\]/);
+  assert.match(mandatory, /- review \(file:/);
   assert.doesNotMatch(categories, /editor|review|Standalone skills/);
-  assert.match(categories, /\[extra\].*\n  With: helper\./);
+  assert.match(categories, /- extra \(file:.* \(\+ helper\)/);
   assert.match(
     categories,
-    /\[other\].*\n  With: proofreading and skills listed above\./,
+    /- other \(file:.* \(\+ proofreading and skills listed above\)/,
   );
   assert.match(
     categories,
-    /\[writing\].*\n  With: proofreading and skills listed above\./,
+    /- writing \(file:.* \(\+ proofreading and skills listed above\)/,
   );
   const writing = readFileSync(join(base, 'skills/writing/SKILL.md'), 'utf8');
   for (const id of ['editor', 'review', 'helper'])
@@ -174,7 +174,10 @@ test('a fully listed category names the parent without repeating its children', 
   );
   const base = run('compile').match(/Temporary output: (.+)/)[1];
   const agent = readFileSync(join(base, 'AGENTS.md'), 'utf8');
-  assert.match(agent, /\[writing\]\(<[^>]+>\)\n  With: editor\./);
+  assert.match(
+    agent,
+    /- writing \(file: \{skills\}\/writing\/SKILL\.md\) \(\+ editor\)/,
+  );
   assert.doesNotMatch(agent, /This main skill consists|and its children/);
   assert.equal(agent.match(/\bhelper\b/g).length, 1);
 });
@@ -195,14 +198,14 @@ test('preview respects absolute paths and leaves target and agent untouched', (t
       '--dry-run',
       '--register',
     );
-    assert.ok(
-      preview.includes(target.replaceAll('\\', '/') + '/tools/SKILL.md'),
-    );
+    assert.ok(preview.includes('{skills} = ' + target.replaceAll('\\', '/')));
     assert.match(
       preview,
-      /Mandatory skills\s+For matching tasks, you MUST read and follow the mandatory skills before acting\.\s+- \[demo\][\s\S]*Categories[\s\S]*\[tools\]/,
+      /Mandatory skills\s+For matching tasks, you MUST read and follow the mandatory skills before acting\.\s+- demo \(file:[\s\S]*Categories[\s\S]*- tools \(file:/,
     );
-    assert.match(preview, /With: demo\./);
+    assert.ok(
+      preview.includes('- tools (file: {skills}/tools/SKILL.md) (+ demo)'),
+    );
     assert.doesNotMatch(preview, /demo \(mandatory\)/);
     assert.ok(!existsSync(target));
     assert.equal(readFileSync(agent, 'utf8'), original);
@@ -313,7 +316,13 @@ test('unconfigured homes produce isolated temporary bundles with just the manage
     block.trim(),
     preview.slice(preview.indexOf('<!-- SKILL_INSTALLER_START')),
   );
-  assert.ok(block.includes(skill.replaceAll('\\', '/')));
+  const roots = [...block.matchAll(/^\{skills\} = (.+)$/gm)];
+  assert.equal(roots.length, 1);
+  const ref = block.match(/- guide \(file: ([^\n)]+)\)/)[1];
+  assert.equal(
+    ref.replace('{skills}', roots[0][1]),
+    skill.replaceAll('\\', '/'),
+  );
   assert.ok(existsSync(skill));
   assert.ok(!existsSync(join(home, 'config.json')));
   assert.ok(!existsSync(join(dir, 'dist')));
@@ -433,15 +442,12 @@ test('standalone and categorized parents list hidden children in the agent file'
     const read = (path) => readFileSync(join(base, path), 'utf8');
     assert.match(
       read('AGENTS.md'),
-      categorized ? /parent \[guide\]/ : /With: guide\./,
+      categorized ? /parent \[guide\]/ : /\(\+ guide\)/,
     );
-    assert.doesNotMatch(read('AGENTS.md'), /\[guide\]\(/);
+    assert.doesNotMatch(read('AGENTS.md'), /- guide \(file:/);
     assert.match(read('skills/parent/SKILL.md'), /\[guide\]\(/);
     assert.match(read('skills/_assets/guide/index.md'), /\[parent\]\(/);
     if (categorized)
-      assert.match(
-        read('skills/sibling/SKILL.md'),
-        /With: parent \[guide\]/,
-      );
+      assert.match(read('skills/sibling/SKILL.md'), /\(\+ parent \[guide\]/);
   }
 });

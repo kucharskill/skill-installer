@@ -29,7 +29,7 @@ export const tags = {
   },
   category: {
     arg: 'list',
-    text: 'Join categories by name. Each links to its members, which link back. A visible category lists members and their children in the With: list. They keep native visibility but lose separate Standalone entries unless omitted from the category list.',
+    text: 'Join categories by name. Each links to its members, which link back. A visible category lists members and their children in parentheses. They keep native visibility but lose separate Standalone entries unless omitted from the category list.',
   },
   type: {
     arg: 'type',

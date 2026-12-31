@@ -57,12 +57,16 @@ How visibility works
   Only enabled skills compile. Visibility controls native discovery separately
   from links and global rules. Hidden skills can be read through links.
   The agent section lists visible Mandatory skills first, then Categories,
-  then Standalone skills. The "With:" list groups children in [].
+  then Standalone skills. Lists use (+ a, b) and group children in [].
+  Agent lists have no 1024-character limit. In (file: {skills}/name/SKILL.md),
+  replace {skills} with the target directory printed above the lists.
   Repeated names may be summarized. A category without a definition is
   generated while members exist. Removing its definition keeps memberships.
   Native descriptions list children even when the parent belongs to a
   category. Categories list members and their children. Both append whole
-  names, including hidden skills, until the next would exceed 1024 characters.
+  names, including hidden skills. At 1024 characters, the list shows how many
+  names were omitted, e.g. (+ a and 3 more). If necessary the compiler shortens
+  the description to fit "... (+ 4 more)". The library stays unchanged.
   Included skills and Other related skills show the same descriptions as YAML.
   Documents link back to categories and parents. Duplicate links appear once.
 
@@ -72,14 +76,14 @@ Reading --installed-skills
   Only high and mandatory priorities have labels. Generated categories
   are extra native entries outside the library counts.
   native / hidden    Native skill / linked document under _assets
-  AGENTS / listed    Direct agent entry / name in the With: list
+  AGENTS / listed    Direct agent entry / name in the (+ ...) list
   described          Named in a native description
   listed and described refer to the parent unless another name is shown.
   Use --installed-skills --verbose for full UTC timestamps and these details:
   as skill           Native entry, even without a separate agent listing
   hidden: _assets    Linked document, no native entry
   section: ...       Direct listing or global rules in the agent file
-  With: webdev       Name in the webdev listing, without its own link there
+  listed in webdev   Name in the webdev listing, without its own link there
   description of X   Name appended to the native description of X
   related: X         Optional link in the document, no parent relationship
   Example: a hidden tailwindcss-3 under tailwindcss in webdev can appear
