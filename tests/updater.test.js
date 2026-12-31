@@ -9,7 +9,7 @@ import { fixture } from './fixture.js';
 import { lock, homeId } from '../src/lock.js';
 import { autoUpdate, signal } from '../src/auto-update.js';
 
-test('one writer per home, including auto-update, with independent readers', async (t) => {
+test('one library operation per home, with help, version and status available', async (t) => {
   const { root, dir, run } = fixture(t);
   run('create', 'guide');
   const release = await lock(root);
@@ -21,19 +21,28 @@ test('one writer per home, including auto-update, with independent readers', asy
       ['install', join(dir, 'target')],
       ['remove', 'guide'],
       ['add', 'missing'],
+      ['list'],
+      ['validate'],
+      ['--installed-skills'],
+      ['--installed-skills', '--verbose'],
     ])
       assert.throws(() => run(...args), /currently busy/);
-    if (process.platform === 'win32')
+    if (process.platform === 'win32') {
       assert.throws(
         () => run('--auto-update-skills', 'true'),
         /currently busy/,
       );
-    assert.match(run('validate'), /1 skills validated/);
-    assert.match(run('--installed-skills'), /guide/);
+      assert.match(run('--auto-update-skills'), /Autostart:/);
+    }
+    assert.match(run('--help'), /Usage: skill-installer/);
+    assert.match(run('--version'), /^\d+\.\d+\.\d+/);
     run('--home', join(dir, 'other home'), 'create', 'other');
   } finally {
     release();
   }
+  assert.match(run('list'), /guide/);
+  assert.match(run('validate'), /1 skills validated/);
+  assert.match(run('--installed-skills'), /guide/);
   run('compile');
 });
 

@@ -68,15 +68,14 @@ cli
     if (cli.opts().verbose && !cli.opts().installedSkills)
       cli.error('Use --verbose with --installed-skills.');
     if (cmd === cli) {
-      if (typeof auto === 'string' && !cli.args.length)
-        unlock = await lock(root());
-      return;
-    }
-    if (cli.opts().installedSkills)
+      const changesAutostart = typeof auto === 'string';
+      if (cli.args.length || (!cli.opts().installedSkills && !changesAutostart))
+        return;
+    } else if (cli.opts().installedSkills)
       cli.error('Use --installed-skills without a subcommand.');
     if (cmd.name() === 'update' && cmd.opts().log) finishLog = startLog(root());
-    if (!['list', 'validate'].includes(cmd.name())) unlock = await lock(root());
-    cleanOrphans(root());
+    unlock = await lock(root());
+    if (cmd !== cli) cleanOrphans(root());
   })
   .hook('postAction', (_, cmd) => {
     const changed = ['create', 'add', 'remove'].includes(cmd.name()) || updated;
