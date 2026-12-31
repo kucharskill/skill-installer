@@ -45,7 +45,24 @@ export function agentGroups(all) {
 }
 
 export function section(all, base) {
-  const rows = [start, '## Skill Installer'];
+  const rows = [
+    start,
+    '## Skill Installer',
+    '',
+    '### Managing skills',
+    '',
+    '- **Global skills**',
+    '  - **Create or install** - First run `skill-installer --help`,',
+    '    then ask whether to use Skill Installer. Wait for approval.',
+    '  - **Edit, update or remove** - Read SKILL.md or index.md',
+    '    directly. If its YAML contains',
+    '    `metadata.skillhub-origin: skill-installer`, run',
+    '    `skill-installer --help` and manage the source library',
+    '    through Skill Installer. Direct edits to generated',
+    '    copies will be lost during synchronization.',
+    '- **Project skills** - Manage project-local skills directly',
+    '  within the project, without Skill Installer.',
+  ];
   for (const item of all.values()) {
     if (!item.globalRules) continue;
     const rule = ['### ' + item.id, item.description, item.meta.instructions]

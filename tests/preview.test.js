@@ -12,9 +12,23 @@ import {
 } from 'node:fs';
 import { fixture } from './fixture.js';
 import { frontmatter, render } from '../src/metadata.js';
-import { merge } from '../src/installer/agents.js';
+import { merge, section } from '../src/installer/agents.js';
 import { refresh } from '../src/installer/index.js';
 import { rewrite } from '../src/compiler/markdown.js';
+
+test('skill management instructions do not require a global rules skill', () => {
+  const block = section(new Map(), '/skills');
+  assert.match(block, /## Skill Installer\n\n### Managing skills\n/);
+  assert.match(
+    block,
+    /Create or install[\s\S]*skill-installer --help[\s\S]*Wait for approval/,
+  );
+  assert.match(
+    block,
+    /Edit, update or remove[\s\S]*SKILL\.md or index\.md[\s\S]*metadata\.skillhub-origin: skill-installer/,
+  );
+  assert.match(block, /Project skills[\s\S]*without Skill Installer/);
+});
 
 test('only active global rules exempt unlinked hidden skills from warnings', (t) => {
   const { root, run } = fixture(t);
@@ -75,7 +89,10 @@ test('global rules supplement visible and hidden skills independently of the cat
     read(),
     /### parent\n[\s\S]*### child\n\nShort guide\n\nFirst\nSecond\n\nRead a local skill/,
   );
-  assert.doesNotMatch(read(), /Long procedure|Original|skillhub-/);
+  assert.doesNotMatch(
+    read().replace('metadata.skillhub-origin: skill-installer', ''),
+    /Long procedure|Original|skillhub-/,
+  );
   assert.match(initial, /Standalone skills[\s\S]*parent \(file:/);
   assert.doesNotMatch(read(), /Standalone skills|parent \(file:/);
   assert.match(
@@ -97,7 +114,7 @@ test('global rules supplement visible and hidden skills independently of the cat
   skill.doc.setIn(['metadata', 'skillhub-global-rules'], false);
   writeFileSync(child, render(skill));
   run('compile');
-  assert.doesNotMatch(read(), /### child|First/);
+  assert.doesNotMatch(read(), /### child|^First$/m);
   assert.doesNotMatch(read(), /parent \(file:/);
   writeFileSync(
     parent,
