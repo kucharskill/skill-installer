@@ -13,7 +13,7 @@ export const tags = {
     text: 'Markdown under Local instructions before the author text. Also printed in the agent section when global-rules is true.',
   },
   'global-rules': {
-    text: 'true prints the name, description and instructions directly in the agent section even when hidden. Default false. Only enable for trusted rules.',
+    text: 'true prints the name, description and instructions before the catalog even when hidden. Skips separate Mandatory and Standalone entries. Native visibility and category membership stay unchanged. Default false. Only enable for trusted rules.',
   },
   enabled: {
     arg: 'boolean',
@@ -25,7 +25,7 @@ export const tags = {
   },
   priority: {
     arg: 'level',
-    text: 'mandatory, high, medium (default) or low. Controls order. Visible mandatory entries always get a Mandatory skills link. Only high and mandatory get priority labels.',
+    text: 'mandatory, high, medium (default) or low. Controls order. Visible mandatory skills appear in Mandatory skills unless printed as global rules. Only high and mandatory get priority labels.',
   },
   category: {
     arg: 'list',

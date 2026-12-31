@@ -76,10 +76,8 @@ test('global rules supplement visible and hidden skills independently of the cat
     /### parent\n[\s\S]*### child\n\nShort guide\n\nFirst\nSecond\n\nRead a local skill/,
   );
   assert.doesNotMatch(read(), /Long procedure|Original|skillhub-/);
-  assert.equal(
-    read().split('Read a local skill')[1],
-    initial.split('Read a local skill')[1],
-  );
+  assert.match(initial, /Standalone skills[\s\S]*parent \(file:/);
+  assert.doesNotMatch(read(), /Standalone skills|parent \(file:/);
   assert.match(
     readFileSync(join(base, 'skills/_assets/child/index.md'), 'utf8'),
     /Long procedure updated/,
@@ -100,7 +98,7 @@ test('global rules supplement visible and hidden skills independently of the cat
   writeFileSync(child, render(skill));
   run('compile');
   assert.doesNotMatch(read(), /### child|First/);
-  assert.match(read(), /\(\+ child/);
+  assert.doesNotMatch(read(), /parent \(file:/);
   writeFileSync(
     parent,
     readFileSync(parent, 'utf8').replace(
@@ -110,6 +108,41 @@ test('global rules supplement visible and hidden skills independently of the cat
   );
   run('compile');
   assert.doesNotMatch(read(), /### parent/);
+});
+
+test('mandatory global rules keep native files and category links without a separate entry', (t) => {
+  const { root, run } = fixture(t);
+  run(
+    'create',
+    'registry',
+    '--priority',
+    'mandatory',
+    '--category',
+    'projects',
+  );
+  const path = join(root, 'registry/SKILL.md');
+  const skill = frontmatter(readFileSync(path, 'utf8'));
+  skill.doc.setIn(['metadata', 'skillhub-global-rules'], true);
+  writeFileSync(path, render(skill));
+  const base = run('compile').match(/Temporary output: (.+)/)[1];
+  const agent = readFileSync(join(base, 'AGENTS.md'), 'utf8');
+  assert.match(
+    agent,
+    /### registry[\s\S]*### Categories[\s\S]*projects \(file:.*\(\+ registry/,
+  );
+  assert.doesNotMatch(
+    agent,
+    /### Mandatory skills|### Standalone skills|registry \(file:/,
+  );
+  assert.ok(existsSync(join(base, 'skills/registry/SKILL.md')));
+  assert.match(
+    readFileSync(join(base, 'skills/projects/SKILL.md'), 'utf8'),
+    /registry\/SKILL.md/,
+  );
+  assert.match(
+    run('--installed-skills', '--verbose'),
+    /registry \(as skill; section: global rules; listed in projects/,
+  );
 });
 
 test('categories deduplicate previous entries and children only in the agent file', (t) => {

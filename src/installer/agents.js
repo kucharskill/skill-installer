@@ -24,17 +24,21 @@ export function agentGroups(all) {
   }
   group(
     'Mandatory skills',
-    visible.filter((x) => x.priority === 'mandatory'),
+    visible.filter((x) => !x.globalRules && x.priority === 'mandatory'),
     'For matching tasks, you MUST read and follow the mandatory skills before acting.',
   );
   group(
     'Categories',
-    categories.filter((x) => x.priority !== 'mandatory'),
+    categories.filter((x) => x.globalRules || x.priority !== 'mandatory'),
   );
   group(
     'Standalone skills',
     visible.filter(
-      (x) => !x.members && x.priority !== 'mandatory' && !listed.has(x.id),
+      (x) =>
+        !x.globalRules &&
+        !x.members &&
+        x.priority !== 'mandatory' &&
+        !listed.has(x.id),
     ),
   );
   return groups;

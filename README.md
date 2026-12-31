@@ -123,7 +123,7 @@ After importing XState, add these fields under `metadata` in the independent `gu
 
 Add `skillhub-instructions` to the library copy to put Markdown under **Local instructions** immediately after the compiled YAML. Updates preserve your instructions and ignore this field in upstream files.
 
-Set `skillhub-global-rules: true` in the same `metadata` block to also print the skill name, description and optional local instructions before the catalog in each managed agent file. The full body stays in the compiled skill. Rules follow priority and then name. Hidden skills can contribute rules. Visibility, categories and relationships still work as usual.
+Set `skillhub-global-rules: true` in the same `metadata` block to print the skill name, description and optional local instructions before the catalog in each managed agent file. The full body stays in the compiled skill. Rules follow priority and then name. Hidden skills can contribute rules. The catalog skips separate Mandatory and Standalone entries for these skills. Native visibility, category membership and links stay unchanged.
 
 Set the flag to `false` or remove it to stop printing the rule. Disabling the skill also removes its rule. Only the local library can opt in. Updates preserve the flag and ignore upstream values.
 
@@ -136,9 +136,9 @@ Set `skillhub-visible: "false"` on XState if you want to reach it through the gu
 - `remove <name>` moves the skill to `.removed` and clears references from related skills, including disabled ones. If any parent includes the skill as a child, the command lists the parents and asks for confirmation before changing any files.
 - When you supply `--description`, the compiled YAML, agent file and related entries use your description. A different original description appears under **Author description** at the start of the skill. Generated links use the library name. Included skills take precedence over other related skills. The compiler also links back to categories and parents, listing each destination once.
 - The agent file defines `{skills}` once per target. To read `(file: {skills}/guide/SKILL.md)`, substitute the directory shown above the lists. Links inside skills still use absolute paths.
-- Visible mandatory skills always get their own path and description in the agent file. Categories list members and their children with priorities. Each category replaces names already listed individually above with one shared note. Names mentioned only in a list such as `(+ a, b)` can appear in other categories. The category files retain all their links.
+- Visible mandatory skills get their own path and description in the agent file unless they appear as global rules. Categories list members and their children with priorities. Each category replaces names already listed individually above with one shared note. Names mentioned only in a list such as `(+ a, b)` can appear in other categories. The category files retain all their links.
 - Agent files show the full list after deduplication. Native descriptions and linked skill descriptions fit the list into 1024 characters, for example `(+ a and 3 more)`. When even the count needs room, the compiler shortens the displayed description and adds `... (+ 4 more)`. The source text stays intact.
-- Mandatory categories keep their lists in the mandatory group. Removing a custom category leaves its members assigned, so the compiler generates a category for them. An empty generated category disappears. A custom category without members or active children appears as an ordinary skill.
+- Mandatory categories keep their lists in the mandatory group. Those printed as global rules keep their lists under Categories. Removing a custom category leaves its members assigned, so the compiler generates a category for them. An empty generated category disappears. A custom category without members or active children appears as an ordinary skill.
 
 ## Preview an agent directory
 
