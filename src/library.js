@@ -11,10 +11,9 @@ import {
 import { join, dirname, resolve, basename, isAbsolute } from 'node:path';
 import { pathKey } from './home.js';
 import { stringify } from 'yaml';
-import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { parse, render, check, slug } from './metadata.js';
-import { files, move, safePath, replaceDir, inside } from './files.js';
+import { files, safePath, replaceDir, inside } from './files.js';
 
 export function scan(root, { optional = false, errors } = {}) {
   if (optional && !existsSync(root)) return [];
@@ -283,18 +282,16 @@ export function remove(root, id, confirmed = false) {
       edits.push({ path, before: readFileSync(path), after: render(x) });
   }
   validate(remaining, false);
-  const dest = safePath(root, '.removed/' + item.id + '-' + randomUUID());
-  mkdirSync(dirname(dest), { recursive: true });
   const saved = [];
   try {
     for (const edit of edits) {
       atomic.sync(edit.path, edit.after);
       saved.push(edit);
     }
-    move(item.dir, dest);
+    replaceDir(item.dir, null, true);
   } catch (error) {
     for (const edit of saved) atomic.sync(edit.path, edit.before);
     throw error;
   }
-  return dest;
+  return 'Removed ' + item.id;
 }

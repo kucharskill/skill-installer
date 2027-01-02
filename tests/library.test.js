@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { fixture } from './fixture.js';
 
 test('create, preserve upstream resources and guard references', (t) => {
@@ -24,8 +24,12 @@ test('create, preserve upstream resources and guard references', (t) => {
   run('validate');
   assert.throws(() => run('remove', 'demo'), /parent/);
   run('remove', 'parent');
+  assert.match(run('remove', 'demo'), /Removed demo/);
+  assert.deepEqual(readdirSync(root), []);
+  run('add', file);
   run('remove', 'demo');
-  assert.equal(run('list'), '');
+  assert.deepEqual(readdirSync(root), []);
+  assert.equal(readFileSync(file, 'utf8'), before);
 });
 
 test('validate reports all invalid entries and refuses a missing library', (t) => {

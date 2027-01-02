@@ -53,6 +53,7 @@ test('only the library repository archives changes, including manual edits', (t)
   assert.equal(count(), 4);
   run('remove', 'demo');
   assert.equal(count(), 5);
+  assert.equal(git('diff', '--name-status', 'HEAD~1', 'HEAD'), 'D\tdemo/SKILL.md');
   assert.equal(git('status', '--porcelain'), '');
 });
 

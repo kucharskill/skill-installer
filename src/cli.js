@@ -220,7 +220,7 @@ cli
 cli
   .command('remove <name>')
   .description(
-    'Move a library skill to skills/.removed and compile. Clear related links. Removing a child stops for explicit approval before clearing parent links.',
+    'Permanently delete the skill folder from the library and compile. Clear related links. Removing a child stops for explicit approval before clearing parent links.',
   )
   .addOption(new Option('--confirm').hideHelp())
   .action((id, opts) => console.log(remove(root(), id, opts.confirm)));
