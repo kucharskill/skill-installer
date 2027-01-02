@@ -1,5 +1,6 @@
 import { locationRows } from './tree.js';
 import { tags } from './tags.js';
+import { archiveCommands } from './archive.js';
 
 const consent = `For agents
   Before creating, adding, editing, removing, updating or installing a skill,
@@ -110,6 +111,12 @@ function reference(helper) {
   return lines.join('\n');
 }
 
+const history = `Git history
+  With Git available and a .git directory in HOME/skills, create, add,
+  remove, update and compile automatically commit all changes, including
+  manual edits. Git hooks run normally, including configured pushes.
+  Dry runs skip commits. Git errors warn without changing the exit code.`;
+
 export function commandHelp(cli, root) {
   const paths = () => {
     try {
@@ -128,6 +135,7 @@ export function commandHelp(cli, root) {
         independent,
         imports,
         editing,
+        history,
         reference(cli.createHelp()),
         'Run ' +
           cli.name() +
@@ -144,6 +152,8 @@ export function commandHelp(cli, root) {
       command.addHelpText('after', '\n' + independent);
     if (['add', 'update'].includes(command.name()))
       command.addHelpText('after', '\n' + imports);
+    if (archiveCommands.includes(command.name()))
+      command.addHelpText('after', '\n' + history);
     command.addHelpText(
       'after',
       '\nSee ' +

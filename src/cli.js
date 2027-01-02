@@ -6,6 +6,7 @@ import { tagOptions } from './tags.js';
 import { commandHelp } from './help.js';
 import { installedSkills } from './tree.js';
 import { lock } from './lock.js';
+import { archiveCommands, archiveLibrary } from './archive.js';
 import { autoUpdate } from './auto-update.js';
 import { startLog } from './update-log.js';
 
@@ -35,6 +36,7 @@ cli.option(
 const root = () => libraryRoot(cli.opts().home);
 let unlock;
 let finishLog;
+let archive = false;
 if (process.platform === 'win32')
   cli.option(
     '--auto-update-skills [true|false]',
@@ -78,6 +80,7 @@ cli
     if (cmd !== cli) cleanOrphans(root());
   })
   .hook('postAction', (_, cmd) => {
+    archive = archiveCommands.includes(cmd.name()) && !cmd.opts().dryRun;
     const changed = ['create', 'add', 'remove'].includes(cmd.name()) || updated;
     if (cmd.name() === 'create' || !cli.opts().publish) {
       if (changed) {
@@ -269,6 +272,7 @@ try {
     process.exitCode = 1;
   }
 } finally {
+  if (archive) archiveLibrary(root());
   unlock?.();
   finishLog?.(process.exitCode ?? 0);
 }

@@ -10,6 +10,7 @@ export function packageFiles() {
     'LICENSE',
     'bin/skill-installer-updater.exe',
     'src/auto-update.js',
+    'src/archive.js',
     'src/lock.js',
     'README.md',
     'src/cli.js',

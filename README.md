@@ -75,6 +75,12 @@ Use `update guide --force` to restore one import or `update --force` to compare 
 
 Downloads and builds use a temporary `work/` folder for the selected home. Each command cleans up its own files and checks for abandoned work from earlier runs. A preview uses scratch space and leaves agent files and skill targets untouched.
 
+## Git history
+
+If Git is available and `HOME/skills/.git` is a directory, `create`, `add`, `remove`, `update` and `compile` run `git add -A` and commit pending changes as `Skill Installer: update library`. This includes manual edits and new files that Git tracks or allows, even when an update finds no new content. Set up `.gitignore` before using this feature. Git hooks run normally, including any automatic push you configured.
+
+The CLI never initializes a repository or pushes directly. Dry runs skip archiving. A clean library produces no commit. Conflicts, ongoing Git operations and Git errors produce warnings without changing the command's exit code. If a commit fails, changes may remain staged.
+
 ## Update logs
 
 Run `update --log` to keep a copy of the CLI output, errors and exit code
