@@ -20,7 +20,7 @@ Run `npx -y --prefer-online @lkucharski/skill-installer@latest --installed-skill
 
 - **native** means a native `SKILL.md`. **hidden** means a document accessible by links.
 - **AGENTS** identifies a direct entry in the agent file. **listed** names a skill in another entry. **described** means its name appears in a native skill description. A hidden skill can still appear in these places.
-- The date shows the last creation, import or successful source replacement in UTC. Add `--verbose` to `--installed-skills` for full timestamps and placement details. For older entries without `skillhub-updated-at`, the tree uses the library `SKILL.md` modification time as an estimate. The next successful `update` records it if the skill needs no replacement. Subsequent checks and builds preserve the recorded date.
+- The date shows when the skill was created, imported or last updated with different content (UTC). Add `--verbose` to `--installed-skills` for full timestamps and placement details. For older entries without `skillhub-updated-at`, the tree uses the library `SKILL.md` modification time as an estimate. The next successful `update` records it if the skill needs no replacement. Subsequent checks and builds preserve the recorded date.
 
 Run `npx -y --prefer-online @lkucharski/skill-installer@latest --help` for all metadata tags and `npx -y --prefer-online @lkucharski/skill-installer@latest <command> --help` for command options. Before making changes, agents should discuss the effects on visibility with the user.
 
@@ -65,11 +65,13 @@ Git imports require Git on PATH. The example downloads the repository and copies
 
 Paths in ordinary archives include any top-level folder. For GitHub source archives and registry packages the installer strips a single enclosing folder. Use lowercase letters, digits and hyphens. Names can contain up to 64 characters.
 
-Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. Updates check the Git commit, npm integrity, Composer reference or GitHub release digest when available. For ordinary archives, the CLI compares the downloaded bytes by SHA-256 before extraction. It hashes local skill folders directly. When the source hash changes, the new folder replaces local edits and extra files. Your Skill Installer tags survive the update. If the hash stays the same, local edits remain in place. Skills without a source are compiled from the library.
+Imported YAML records `skillhub-source`, `skillhub-main` and `skillhub-hash` in `metadata`. Updates check the Git commit, npm integrity, Composer reference or GitHub release digest when available. For ordinary archives, the CLI compares the downloaded bytes by SHA-256 before extraction. It hashes local skill folders directly. If the hash stays the same, local edits remain in place. Skills without a source are compiled from the library.
+
+When the source hash changes, the CLI compares each skill folder separately. It checks file paths, file contents and the author's YAML, ignoring `metadata.skillhub-*` in the main `SKILL.md`. If the files match, it records the new hash, keeps `skillhub-updated-at` and reports `unchanged`. Otherwise it replaces the folder, preserves local Skill Installer settings and reports `updated`. A commit that changes one skill in a shared repository advances only that skill's date.
 
 Run `update` without a name to check every import. Failures are reported per skill. Multiple skills can share one download. After processing the queue, `update` rebuilds the entire library once, even when sources are unchanged or individual downloads fail. Use `compile` to publish local edits without checking sources.
 
-Use `update guide --force` to restore one import or `update --force` to refresh every import regardless of its saved hash. Each successful refresh replaces local edits and extra files while keeping your Skill Installer tags. If a download or validation fails, the previous copy stays in place and the queue continues. Standalone skills keep their local content and participate in the final build.
+Use `update guide --force` to restore one import or `update --force` to compare every import regardless of its saved hash. Identical folders keep their dates. Replacing a folder discards local edits and extra files. If a download or validation fails, the previous copy stays in place and the queue continues. Standalone skills keep their local content and participate in the final build.
 
 Downloads and builds use a temporary `work/` folder for the selected home. Each command cleans up its own files and checks for abandoned work from earlier runs. A preview uses scratch space and leaves agent files and skill targets untouched.
 

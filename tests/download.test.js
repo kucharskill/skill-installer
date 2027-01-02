@@ -34,8 +34,53 @@ test('GitHub folder, blob and stored entry share one address', () => {
 });
 import { hash } from '../src/files.js';
 import { add } from '../src/library.js';
+import { parse } from '../src/metadata.js';
 
 const sample = '---\nname: demo\ndescription: Hello\n---\nBody\n';
+test('a shared Git revision advances only the dates of changed skill folders', (t) => {
+  const { dir, root, run } = fixture(t);
+  const repo = join(dir, 'shared');
+  mkdirSync(repo);
+  const git = (...args) =>
+    execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.com');
+  const commit = () => {
+    git('add', '.');
+    git('commit', '-qm', 'change');
+    return 'sha1:' + git('rev-parse', 'HEAD');
+  };
+  const names = ['alpha', 'beta'];
+  for (const name of names) {
+    mkdirSync(join(repo, name, 'assets'), { recursive: true });
+    writeFileSync(join(repo, name, 'SKILL.md'), sample.replace('demo', name));
+    writeFileSync(join(repo, name, 'assets/data.bin'), Buffer.from([0, 1]));
+  }
+  commit();
+  for (const name of names)
+    run('add', 'git:' + repo, '--main', name + '/SKILL.md', '--priority', 'high');
+  const read = (name) => readFileSync(join(root, name, 'SKILL.md'), 'utf8');
+  const meta = (name) => parse(read(name)).meta;
+  const before = read('alpha');
+  const betaDate = meta('beta')['updated-at'];
+  writeFileSync(join(repo, 'beta/assets/data.bin'), Buffer.from([0, 2]));
+  const revision = commit();
+  const log = run('update');
+  assert.match(log, /alpha unchanged/);
+  assert.match(log, /beta updated/);
+  assert.equal(read('alpha'), before.replace(parse(before).meta.hash, revision));
+  assert.equal(meta('beta').hash, revision);
+  assert.ok(meta('beta')['updated-at'] > betaDate);
+  assert.equal(meta('beta').priority, 'high');
+  const header = join(repo, 'alpha/SKILL.md');
+  writeFileSync(header, readFileSync(header, 'utf8').replace('Hello', 'New'));
+  commit();
+  assert.match(run('update'), /alpha updated[\s\S]*beta unchanged/);
+  assert.match(read('alpha'), /description: New/);
+  assert.match(run('update'), /alpha unchanged[\s\S]*beta unchanged/);
+});
+
 test('GitHub and GitLab expand a shared partial clone by literal skill directory', async (t) => {
   const { root, dir } = fixture(t);
   const repo = join(dir, 'upstream');

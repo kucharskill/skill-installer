@@ -26,7 +26,7 @@ import {
   add,
   remove,
   validate,
-  backfillDate,
+  recordRevision,
 } from './library.js';
 cli.option(
   '--home <dir>',
@@ -144,7 +144,7 @@ import { find } from './library.js';
 cli
   .command('update [name]')
   .description(
-    'Refresh one or all imports by source hash. Fill missing dates from SKILL.md modification times, including independent skills. Continue after individual failures, then compile the whole library once.',
+    'Compare skill files when the source hash changes. Keep the date for unchanged content. Fill missing dates from SKILL.md modification times, including independent skills. Continue after individual failures, then compile the whole library once.',
   )
   .option(
     '--force',
@@ -167,13 +167,17 @@ cli
               force ? { ...item.meta, hash: undefined } : item.meta,
             ));
           if (!d?.changed) {
-            if (backfillDate(item)) {
+            if (recordRevision(item)) {
               updated = true;
               console.log(item.id + ' date restored from SKILL.md');
             } else if (d) console.log(item.id + ' unchanged');
           } else {
-            report(add(root(), d.path, d.options, item, items));
-            updated = true;
+            const result = add(root(), d.path, d.options, item, items);
+            report({
+              id: item.id + (result.unchanged ? ' unchanged' : ' updated'),
+              warnings: result.warnings,
+            });
+            if (!result.unchanged || result.recorded) updated = true;
           }
         } catch (error) {
           console.error(item.id + ': ' + error.message);

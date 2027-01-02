@@ -17,9 +17,10 @@ const imports = `Imported skills (add, with skillhub-source)
   in the library. Only edit local skillhub-* settings under metadata.
   Leave source, main, hash and updated-at to the CLI. Make content changes
   upstream, or use create for an independent skill you can edit freely.
-  A changed source or update --force replaces the entire imported folder.
-  Local settings survive. Any manual content edits are lost on replacement.
-  An unchanged hash only skips replacement until the next change or --force.`;
+  A new source hash or --force triggers a folder comparison. If only the
+  hash changed, update records it and preserves the skill date. If content
+  differs, update replaces the folder, discarding manual edits and extra
+  files while keeping local Skill Installer settings.`;
 
 const editing = `Editing and rebuilding
   HOME below is the Skill Installer directory selected by --home, then

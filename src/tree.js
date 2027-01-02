@@ -201,7 +201,7 @@ export function installedSkills(root, verbose = false) {
     '',
     'Structure and visibility come from skillhub-* tags in library SKILL.md files.',
     'Branches show category membership and children. Related links do not nest skills.',
-    'Updated = create, add or source replacement (UTC). Legacy dates use SKILL.md file time.',
+    'Updated = create, add or changed skill content on update (UTC). Legacy dates use SKILL.md file time.',
   );
   return { id: rows.join('\n'), warnings };
 }

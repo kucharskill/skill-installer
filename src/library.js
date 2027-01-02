@@ -12,6 +12,7 @@ import { join, dirname, resolve, basename, isAbsolute } from 'node:path';
 import { pathKey } from './home.js';
 import { stringify } from 'yaml';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { parse, render, check, slug } from './metadata.js';
 import { files, move, safePath, replaceDir, inside } from './files.js';
 
@@ -127,13 +128,45 @@ export function lastUpdate(item) {
   );
 }
 
-export function backfillDate(item) {
-  if (item.meta['updated-at']) return false;
+export function recordRevision(item, hash = item.meta.hash) {
+  if (item.meta['updated-at'] && hash === item.meta.hash) return false;
   const date = lastUpdate(item);
-  item.doc.setIn(['metadata', 'skillhub-updated-at'], date);
-  atomic.sync(join(item.dir, 'SKILL.md'), render(item));
+  const doc = item.doc.clone();
+  if (!item.meta['updated-at'])
+    doc.setIn(['metadata', 'skillhub-updated-at'], date);
+  if (hash !== item.meta.hash) doc.setIn(['metadata', 'skillhub-hash'], hash);
+  atomic.sync(join(item.dir, 'SKILL.md'), render({ doc, body: item.body }));
+  item.doc = doc;
+  if (hash !== undefined) item.meta.hash = hash;
   item.meta['updated-at'] = date;
   return true;
+}
+
+function authorHeader(item) {
+  const doc = item.doc.clone();
+  const metadata = doc.get('metadata');
+  if (metadata) {
+    metadata.items = metadata.items.filter(
+      ({ key }) => !String(key?.value ?? key).startsWith('skillhub-'),
+    );
+    if (!metadata.items.length) doc.delete('metadata');
+  }
+  return doc.toString({ lineWidth: 0 });
+}
+
+function sameContent(previous, item, source, paths) {
+  if (
+    previous.body !== item.body ||
+    authorHeader(previous) !== authorHeader(item)
+  )
+    return false;
+  if (!isDeepStrictEqual(paths, files(previous.dir, previous.dir, true)))
+    return false;
+  return paths.every(
+    (p) =>
+      p === 'SKILL.md' ||
+      readFileSync(join(source, p)).equals(readFileSync(join(previous.dir, p))),
+  );
 }
 
 export function create(root, name, options) {
@@ -189,6 +222,10 @@ export function add(
   }
   const paths = files(dir);
   check(paths.includes('SKILL.md'), 'Expected exact filename SKILL.md');
+  if (previous && sameContent(previous, item, dir, paths)) {
+    const recorded = recordRevision(previous, item.meta.hash);
+    return { id: item.id, warnings, unchanged: true, recorded };
+  }
   replaceDir(
     dest,
     (stage) => {

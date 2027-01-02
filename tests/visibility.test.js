@@ -177,12 +177,11 @@ test('missing dates use original file time once, actual replacements advance the
   for (const id of ['local', 'remote']) assert.equal(stamp(id), old);
   run('update');
   assert.equal(stamp('remote'), old);
-  run('update', 'remote', '--force');
-  const forced = stamp('remote');
-  assert.ok(forced > old);
+  assert.match(run('update', 'remote', '--force'), /remote unchanged/);
+  assert.equal(stamp('remote'), old);
   writeFileSync(original, readFileSync(original, 'utf8') + ' v2');
   run('update');
-  assert.ok(stamp('remote') > forced);
+  assert.ok(stamp('remote') > old);
   assert.equal(stamp('local'), old);
   assert.doesNotMatch(
     readFileSync(

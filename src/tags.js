@@ -55,7 +55,7 @@ export const tags = {
     text: 'Source revision or digest used to skip unchanged imports. It does not track library edits.',
   },
   'updated-at': {
-    text: 'UTC time of creation, import or successful source replacement (including --force). Checks, failures, edits, compile and install preserve it. For older entries update saves the library SKILL.md modification time if no replacement is needed.',
+    text: 'UTC time of creation, import or replacement of changed skill content. A revision alone keeps the date, even with --force. For older entries update saves the library SKILL.md modification time if no replacement is needed.',
   },
 };
 
